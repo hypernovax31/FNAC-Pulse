@@ -27,6 +27,7 @@ import { isOtherSellerSale } from './live-sales.js';
 import { readPushOrigin } from './push-origin.js';
 import { calendarChip } from './calendar';
 import { readDeviceProfile, saveDeviceProfile, clearDeviceProfile } from './device-profile';
+import {useGoalAchievements,GoalAchievementDialog} from './GoalAchievement';
 import { GoalForm, GoalsPanel } from './Goals';
 import { AutoSaveProvider, useAutoSaveRegistry } from './AutoSave';
 import { todayBreakdown } from './today-breakdown.js';
@@ -530,6 +531,7 @@ function AppContent() {
   const summaryKey=owner?JSON.stringify([owner,cloudDay]):'',summaryKeyRef=useRef(summaryKey);summaryKeyRef.current=summaryKey;
   const currentGoals=goalState.owner===owner?goalState.goals:null;
   const currentSummary=summaryState.key===summaryKey?summaryState.data:null;
+  const achievement=useGoalAchievements({enabled:CLOUD&&authReady&&!!session&&!!activeDepartmentId&&connection==='live',canPresent:!startupGateActive&&!startupWizardActive&&!adminModal&&!sessionModal&&!goalModal&&!notificationsModal&&!themeModal&&!installOpen&&!todayDetail,storeId:session?.storeId,sellerId:session?.sellerId,departmentId:activeDepartmentId,day:cloudDay,owner,salesSignal:liveSnapshot?.sales,goalsSignal:currentGoals,notificationsEnabled:displayedEnabled===true});
   // Les nombres incluent aussitôt les ventes en cours, signalées comme telles.
   // L'identifiant du commit élimine toute double comptabilisation dès que
   // l'instantané Firestore arrive, même avant la réponse HTTP.
@@ -1225,6 +1227,7 @@ function AppContent() {
     <MobileNav onNavigate={navigate} active={activeNav}/>
     {sessionDialog}
     {todayDetail&&session&&stats&&<TodayDetails scope={todayDetail} stats={stats} services={data.services} date={data.today} department={department} offline={connection==='offline'} onClose={()=>setTodayDetail(null)}/>}
+    {achievement.event&&<GoalAchievementDialog key={achievement.event.id} event={achievement.event} onClose={achievement.close}/>}
     {goalModal&&session&&currentGoals&&<Modal title="Mes objectifs" subtitle="Choisissez un service et sa cible de référence." onClose={closeGoalModal}><GoalForm services={data.services} goals={currentGoals} workdays={goalState.workdays} date={data.today} initialServiceId={goalModal.serviceId} onSave={savePersonalGoals} onCancel={closeGoalModal} disabled={connection==='offline'}/></Modal>}
     {adminDialog}
     {notificationsModal&&<NotificationsDialog permission={notificationPermission} enabled={displayedEnabled} checkError={displayedError} unconfirmed={displayedUnconfirmed} pushAvailable={pushAvailable} platform={platform} installed={installed} hasSession={!!session} pendingProfile={notificationPendingProfile} pendingError={!!startupNotificationError} busy={notificationBusy} onClose={()=>setNotificationsModal(false)} onEnable={enableNotifications} onDisable={disableNotifications} onRetry={retryNotifications} onInstall={openInstall} onSelectProfile={()=>{setNotificationsModal(false);changeSession();}}/>}

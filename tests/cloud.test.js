@@ -489,7 +489,7 @@ test('Cloud départements : affectations, agrégats privés, historique et notif
     const r=await worker.fetch(new Request(`https://worker.test${path}`,{method,headers:{...(body?{'content-type':'application/json'}:{}),...(token?{authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})}),env,ctx);
     return {status:r.status,body:await r.json()};
   }
-  async function flush(){await Promise.all(waits.splice(0));const messages=queued.splice(0).map(makeMessage);await worker.queue({messages},env);assert(messages.every(m=>m.acked));return messages.length;}
+  async function flush(){await Promise.all(waits.splice(0));const messages=queued.splice(0).map(makeMessage);await worker.queue({messages},env);assert(messages.every(m=>m.acked));return messages.filter(m=>!m.body.kind?.startsWith('goal-')).length;}
   const base=(await req('/api/bootstrap')).body,store=LEGACY_STORE_ID,other=base.stores.find(s=>s.name==='Fnac Bordeaux').id;
   assert(base.sellers.every(s=>s.storeId===store&&s.departmentId==='tech'));
   assert.equal((await req('/api/admin/departments','POST',{storeId:store,name:'Univers photo'})).status,401);
@@ -539,13 +539,13 @@ test('Cloud départements : affectations, agrégats privés, historique et notif
   // Vérifier aussi une donnée historique qui aurait été réaffectée avant le
   // verrouillage : la notification ancienne doit toujours être filtrée.
   assert.equal((await req('/api/sales','POST',{serviceId:1,requestId:'before-move-sale-001'},'seller-1')).status,200);
-  await Promise.all(waits.splice(0));assert.equal(queued.length,1);
+  await Promise.all(waits.splice(0));assert.equal(queued.filter(m=>!m.kind?.startsWith('goal-')).length,1);
   assert.equal((await req('/api/admin/entities/sellers/3','PATCH',{storeId:store,departmentId:'editorial'},'admin')).status,409);
   assert.equal((await req('/api/admin/entities/sellers/1','PATCH',{storeId:store,departmentId:'editorial'},'admin')).status,409);
   const legacy=(await db.get('pulse/catalog')).data;
   for(const id of [1,3])legacy.sellers.find(s=>s.id===id).departmentId='editorial';
   await db.commit([db.write('pulse/catalog',legacy)]);
-  const movedMessage=makeMessage(queued.shift());await worker.queue({messages:[movedMessage]},env);assert(movedMessage.acked);assert.equal(sent.length,2);
+  const movedMessage=makeMessage(queued.splice(queued.findIndex(m=>!m.kind?.startsWith('goal-')),1)[0]);await worker.queue({messages:[movedMessage]},env);assert(movedMessage.acked);assert.equal(sent.length,2);
   const oldSale=(await db.get(`pulseStores/${store}/sales/tech-sale-000001`)).data;assert.equal(oldSale.departmentId,'tech');
   assert.equal((await req('/api/sales/remove','POST',{serviceId:1},'seller-1')).status,409);
   assert.equal((await req('/api/sales','POST',{serviceId:1,requestId:'after-move-sale-0001'},'seller-1')).status,200);
@@ -2682,4 +2682,52 @@ test('Renommage cloud : précondition optionnelle, conflits sans écrasement et 
     assert.equal(row.locate((await db.get('pulse/catalog')).data).name,`Ancien client ${i}`);
     assert.equal(before.sellers.length,original.sellers.length);
   }
+});
+
+test('Objectifs atteints : annonces serveur idempotentes, appareils collègues uniquement et annulation revérifiée',async()=>{
+ const db=new MemoryDb(),queued=[],sent=[],identities=new Map(),waits=[];
+ const worker=createWorker({createDb:()=>db,verifyIdToken:async(_env,t)=>{if(!identities.has(t))throw Error('invalid');return identities.get(t);},sendFcm:async(_env,token,event)=>sent.push({token,event})});
+ const env={FIREBASE_PROJECT_ID:'demo-fnac',PULSE_QUEUE:{async sendBatch(items){queued.push(...items.map(x=>x.body));}}},ctx={waitUntil(p){waits.push(p);}};
+ const call=async(token,body={})=>{const r=await worker.fetch(new Request('https://worker.test/api/goal-achievements/check',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify(body)}),env,ctx);return {status:r.status,body:await r.json()};};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ const c=(await db.get('pulse/catalog')).data,store=LEGACY_STORE_ID,other=c.stores.find(x=>x.id!==store).id,day=parisToday();
+ c.sellers=c.sellers.slice(0,4).map((s,i)=>({...s,id:i+1,name:['Morgan','Alice','Camille','Benoît'][i],active:true,storeId:i===3?other:store,departmentId:i===2?'editorial':'tech'}));
+ await db.commit([db.write('pulse/catalog',c)]);
+ for(let id=1;id<=4;id++) {
+  const storeId=id===4?other:store,uid=`achievement-seller-${id}`;
+  identities.set(`seller-${id}`,{sub:uid,role:'seller',storeId,sellerId:id,sellerKey:`s${id}`,accessVersion:'v1'});
+  await db.commit([db.write(`pulseAccess/${uid}`,{active:true,storeId,sellerId:id,version:'v1'})]);
+  for(const suffix of (id<=2?['phone','tablet']:['phone'])) {
+   const token=`achievement-token-${id}-${suffix}-1234567890`,tokenId=await digestBase64(token);
+   await db.commit([db.write(`pulseTokens/${tokenId}`,{token,uid,storeId,accessVersion:'v1'})]);
+  }
+ }
+ const goalPath=`pulseGoals/seller-${(await digestBase64(`${store}:1`)).slice(0,28)}`;
+ await db.commit([db.write(goalPath,{storeId:store,sellerId:1,workdays:[0,1,2,3,4,5,6],goals:{s1:{day:1,revision:'goal-achieve-001'}}}),db.write(`pulseStores/${store}/sales/goal-sale-0001`,{id:'goal-sale-0001',storeId:store,sellerId:1,serviceId:1,departmentId:'tech',source:'sale',businessDate:day,createdAt:new Date(Date.now()-10000).toISOString(),deletedAt:null})]);
+ const first=await call('seller-1');assert.equal(first.status,200);assert.equal(first.body.events.length,1);assert.equal(first.body.events[0].sellerId,1);
+ assert(!JSON.stringify(first.body).includes('workdays'));assert(!JSON.stringify(first.body).includes('revision'));
+ assert.equal(queued.length,2,'deux appareils du collègue, aucun appareil de l’auteur ni autre département/magasin');
+ const second=await call('seller-2');assert.equal(second.body.events.length,1);assert.equal(queued.length,2,'pas de remise en file au prochain lancement');
+ assert.equal((await call('seller-3')).body.events.length,0);assert.equal((await call('seller-4',{storeId:store})).body.events.length,0);
+ assert.equal((await call('unknown')).status,401);
+ const jobs=queued.splice(0);
+ await worker.queue({messages:jobs.map(makeMessage)},env);assert.equal(sent.length,2);assert(sent.every(x=>x.token.includes('token-2-')));assert(sent.every(x=>x.event.kind==='goal-achievement'));
+ await worker.queue({messages:jobs.map(makeMessage)},env);assert.equal(sent.length,2,'rejeu idempotent');
+ // Une autre réussite est retirée avant remise à FCM : aucun message supplémentaire.
+ await db.commit([db.write(goalPath,{storeId:store,sellerId:1,workdays:[0,1,2,3,4,5,6],goals:{s1:{day:1},s4:{day:1}}}),db.write(`pulseStores/${store}/sales/goal-sale-0002`,{id:'goal-sale-0002',storeId:store,sellerId:1,serviceId:4,departmentId:'tech',source:'sale',businessDate:day,createdAt:new Date(Date.now()-10000).toISOString()})]);
+ await call('seller-1');assert.equal(queued.length,2);
+ const sale=await db.get(`pulseStores/${store}/sales/goal-sale-0002`);await db.commit([db.write(sale.name,{...sale.data,deletedAt:'cancelled'})]);
+ await worker.queue({messages:queued.splice(0).map(makeMessage)},env);assert.equal(sent.length,2);
+ await db.commit([db.write(goalPath,{goals:{},workdays:[0,1,2,3,4,5,6]})]);
+ assert.equal((await call('seller-1')).body.events.length,0,'aucun rattrapage après suppression des objectifs');
+ // Des contrôles simultanés ne créent qu'une annonce et une livraison par appareil.
+ await db.commit([db.write(goalPath,{workdays:[0,1,2,3,4,5,6],goals:{s5:{day:1}}}),db.write(`pulseStores/${store}/sales/goal-sale-0003`,{id:'goal-sale-0003',storeId:store,sellerId:1,serviceId:5,departmentId:'tech',source:'sale',businessDate:day,createdAt:new Date(Date.now()-10000).toISOString()})]);
+ const concurrent=await Promise.all(Array.from({length:5},()=>call('seller-1')));assert(concurrent.every(r=>r.status===200));assert.equal(queued.length,2);
+ await db.commit([db.write(goalPath,{goals:{}})]);
+ await worker.queue({messages:queued.splice(0).map(makeMessage)},env);assert.equal(sent.length,2,'objectif supprimé pendant l’attente : envoi abandonné');
+ // Une annonce non envoyée de la veille est expirée et ne bloque pas la reprise du cron.
+ await db.commit([db.write('pulseGoalAchievements/expired-daily',{id:'expired-daily',storeId:store,date:'2020-01-01',status:'pending'})]);
+ await worker.scheduled({cron:'*/2 * * * *'},env,ctx);await Promise.all(waits.splice(0));
+ assert.equal((await db.get('pulseGoalAchievements/expired-daily')).data.status,'expired');
+
 });

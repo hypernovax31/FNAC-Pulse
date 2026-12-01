@@ -44,4 +44,12 @@ for(const scope of ['https://example.test/','https://example.test/FNAC-Pulse/'])
     assert.equal(notification.options.silent,undefined);
     assert.equal(notification.options.body,'1 DMax fait par Morgan 👍');
   }
+  const goal={notification:{title:'Objectif atteint !',body:'🎉 Morgan a atteint son objectif du jour sur DMAX ! 🎯',tag:'goal-daily-1'},data:{kind:'goal-achievement',saleId:'daily-1'}};
+  const goalWork=[];
+  for(const handler of handlers.get('push'))handler({data:{json:()=>goal},waitUntil(p){goalWork.push(p);}});
+  await Promise.all(goalWork);
+  assert.equal(shown.length,3,'une notification système pour la réussite');
+  assert.equal(shown[2].options.tag,'goal-daily-1');
+  assert.equal(shown[2].options.body,goal.notification.body);
+
 });

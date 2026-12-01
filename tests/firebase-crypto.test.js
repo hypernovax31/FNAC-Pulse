@@ -32,7 +32,12 @@ test('Firebase : signature des jetons, OAuth, PIN et requête FCM',async()=>{
     assert.equal(String(url),'https://fcm.googleapis.com/v1/projects/demo-pulse-crypto/messages:send');
     assert.equal(options.headers.Authorization,'Bearer fake-access-token');
     const body=JSON.parse(options.body);assert.equal(body.message.token,'fake-fcm-registration-token');
-    assert.equal(body.message.notification.body,'1 DMax fait par Morgan 👍');
+    if(body.message.data.kind==='goal-achievement') {
+      assert.equal(body.message.notification.body,'🎉 Morgan a atteint son objectif du jour sur DMax ! 🎯');
+      assert.equal(body.message.notification.title,'Objectif atteint !');
+      assert.equal(body.message.webpush.notification.tag,'goal-fake-goal');
+      assert.equal(body.message.data.sellerId,'1');
+    } else assert.equal(body.message.notification.body,'1 DMax fait par Morgan 👍');
     assert.equal(body.message.webpush.notification.icon,'https://example.test/FNAC-Pulse/icons/icon-192-v3.png');
     assert.deepEqual(body.message.webpush.notification.vibrate,[70,70,70,70,70]);
     assert.equal(body.message.webpush.notification.silent,undefined); // ne neutralise pas les réglages système
@@ -44,8 +49,9 @@ test('Firebase : signature des jetons, OAuth, PIN et requête FCM',async()=>{
     assert.equal(await googleAccessToken(env),'fake-access-token');assert.equal(await googleAccessToken(env),'fake-access-token');
     const sale={sellerName:'Morgan Dupont',serviceName:'DMax',saleId:'fake-sale',storeId:'demo-store'};
     await sendFcm(env,'fake-fcm-registration-token',sale);
+    await sendFcm(env,'fake-fcm-registration-token',{...sale,kind:'goal-achievement',saleId:'fake-goal',sellerId:1,departmentId:'tech',date:'2026-11-02'});
     failFcm=true;await assert.rejects(sendFcm(env,'fake-fcm-registration-token',sale),e=>e.unregistered===true&&e.status===404&&e.fcmCode==='UNREGISTERED');
-    assert.equal(oauthCalls,1);assert.equal(fcmCalls,2);
+    assert.equal(oauthCalls,1);assert.equal(fcmCalls,3);
   } finally {globalThis.fetch=original;}
 });
 

@@ -4,8 +4,9 @@ import { DIRECTORY_VERSION, REGIONAL_CHOICES_VERSION, mergeStoreDirectory, merge
 import { fetchFnacDirectory, assertDirectoryCoverage, validateFnacDirectoryCopy, DirectorySourceError } from './fnac-source.js';
 import { FirestoreRest, FirebaseError, googleAccessToken, verifyIdToken, makeCustomToken, lookupFirebaseAccount, digestBase64, pinMac, verifyPin } from './firebase.js';
 import { LEGACY_STORE_ID, comparePeople, sellerStoreId, serviceRemovedForStore, servicesForStore } from '../src/catalog.js';
-import { validGoalValues, validWorkdays, normalizeWorkdays } from '../src/goals.js';
+import { validGoalValues, validWorkdays, normalizeWorkdays, goalTargets } from '../src/goals.js';
 import { updateGoalEntry } from '../src/goal-policy.js';
+import { achievementMessage,reachedDailyGoals } from '../src/goal-achievement.js';
 import { saleMessage } from '../src/sale-message.js';
 import { departmentsForStore, sellerDepartmentId, saleDepartmentId, TECH_DEPARTMENT_ID } from '../src/departments.js';
 import { summaryGoals } from '../src/summary-goals.js';
@@ -215,11 +216,11 @@ export async function sendFcm(env,token,sale) {
   const icon=new URL('icons/icon-192-v3.png',appUrl).href;
   const r=await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/messages:send`,{
     method:'POST',headers:{Authorization:`Bearer ${access}`,'content-type':'application/json'},
-    body:JSON.stringify({message:{token,notification:{title:'Une vente pour l’équipe !',body:saleMessage(sale.serviceName,sale.sellerName)},
+    body:JSON.stringify({message:{token,notification:{title:sale.kind==='goal-achievement'?'Objectif atteint !':'Une vente pour l’équipe !',body:sale.kind==='goal-achievement'?achievementMessage(sale.serviceName,sale.sellerName):saleMessage(sale.serviceName,sale.sellerName)},
       // Trois impulsions courtes, uniquement lorsque le navigateur et le
       // système autorisent encore cette option Web Push non standard.
-      webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{icon,badge:icon,tag:`sale-${sale.saleId}`,vibrate:[70,70,70,70,70]},fcm_options:{link:appUrl.href}},
-      data:{saleId:sale.saleId,storeId:sale.storeId}}}),
+      webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{icon,badge:icon,tag:`${sale.kind==='goal-achievement'?'goal':'sale'}-${sale.saleId}`,vibrate:[70,70,70,70,70]},fcm_options:{link:appUrl.href}},
+      data:{saleId:sale.saleId,storeId:sale.storeId,...(sale.kind==='goal-achievement'?{kind:sale.kind,sellerId:String(sale.sellerId),departmentId:sale.departmentId,date:sale.date,sellerName:sale.sellerName,serviceName:sale.serviceName}:{})}}}),
   });
   const data=await r.json().catch(()=>({}));
   if(!r.ok) {
@@ -1873,6 +1874,82 @@ export function createWorker(deps={}) {
     }
     return {ok:true,deleted:saleIds.length};
   }
+  async function achievementCandidates(db,storeId,departmentId) {
+    const [c,marker,guard]=await Promise.all([catalog(db),db.get(salesMarkerPath(storeId)),db.get(guardPath(storeId))]);
+    if(!validStore(c.data,storeId))return {events:[],c,marker,guard,goals:[]};
+    const members=c.data.sellers.filter(s=>s.active&&!s.deletingJob&&sellerStoreId(s)===storeId&&sellerDepartmentId(s)===departmentId);
+    const paths=await Promise.all(members.map(async s=>`pulseGoals/${await sellerUid(storeId,s.id)}`));
+    const [docs,rows]=await Promise.all([db.getMany(paths),findToday(db,storeId,marker)]);
+    const people=members.map((s,i)=>({...s,goals:docs[i]?.data.goals||{},workdays:docs[i]?.data.workdays}));
+    return {events:reachedDailyGoals(people,servicesForStore(c.data,storeId),rows.map(r=>r.data),today()),c,marker,guard,goals:members.map((s,i)=>({sellerId:s.id,path:paths[i],doc:docs[i]}))};
+  }
+  async function checkGoalAchievements(env,db,storeId,departmentId) {
+    const source=await achievementCandidates(db,storeId,departmentId),events=[];
+    for(const candidate of source.events) {
+      const id=await digestBase64(JSON.stringify([storeId,candidate.date,candidate.sellerId,candidate.serviceId]));
+      const path=`pulseGoalAchievements/${id}`,existing=await db.get(path);
+      let event=existing?.data;
+      if(!event) {
+        event={...candidate,id,storeId,kind:'goal-achievement',generation:salesGeneration(source.marker?.data),status:'pending',createdAt:Date.now()};
+        const goal=source.goals.find(g=>Number(g.sellerId)===candidate.sellerId);
+        try {await db.commit([db.verify('pulse/catalog',precondition(source.c)),db.verify(salesMarkerPath(storeId),precondition(source.marker)),db.verify(guardPath(storeId),precondition(source.guard)),db.verify(goal.path,precondition(goal.doc)),db.write(path,event,{exists:false})]);}
+        catch(e){if(!conflict(e))throw e;const concurrent=await db.get(path);if(!concurrent)throw e;event=concurrent.data;}
+      }
+      if(event.generation!==salesGeneration(source.marker?.data)||event.departmentId!==departmentId)continue;
+      if(event.status==='pending'||event.status==='dispatching')await dispatchGoalAchievement(env,db,id);
+      events.push({id,storeId,date:event.date,sellerId:event.sellerId,serviceId:event.serviceId,departmentId:event.departmentId,sellerName:candidate.sellerName,serviceName:candidate.serviceName});
+    }
+    return {date:today(),events};
+  }
+  async function dispatchGoalAchievement(env,db,id) {
+    if(!env.PULSE_QUEUE?.sendBatch)return;
+    const path=`pulseGoalAchievements/${id}`,doc=await db.get(path),now=Date.now(),event=doc?.data;
+    if(!event)return;
+    if(event.date!==today()) {
+      if(event.status!=='expired')try{await db.commit([db.write(path,{...event,status:'expired',leaseUntil:0},precondition(doc))]);}catch(e){if(!conflict(e))throw e;}
+      return;
+    }
+    if(event.status==='queued'||event.status==='expired'||(event.status==='dispatching'&&event.leaseUntil>now))return;
+    const claim={...event,status:'dispatching',leaseUntil:now+120000};
+    try{await db.commit([db.write(path,claim,precondition(doc))]);}catch(e){if(conflict(e))return;throw e;}
+    try {
+      const [c,tokens]=await Promise.all([catalog(db),db.query('pulseTokens','storeId','EQUAL',event.storeId,1001)]);
+      if(tokens.length>1000)throw new Error('Trop d’appareils');
+      const paths=[...new Set(tokens.map(t=>`pulseAccess/${t.data.uid}`))],accesses=await db.getMany(paths),byPath=new Map(paths.map((p,i)=>[p,accesses[i]?.data]));
+      const eligible=tokens.filter(t=>{
+        const a=byPath.get(`pulseAccess/${t.data.uid}`),recipient=a&&sellerBy(c.data,a.sellerId,event.storeId);
+        return a?.active&&a.version===t.data.accessVersion&&a.storeId===event.storeId&&recipient&&Number(a.sellerId)!==Number(event.sellerId)&&sellerDepartmentId(recipient)===event.departmentId;
+      });
+      for(let i=0;i<eligible.length;i+=100)await env.PULSE_QUEUE.sendBatch(eligible.slice(i,i+100).map(t=>({body:{kind:'goal-achievement',achievementId:id,tokenId:t.id,storeId:event.storeId}})));
+      const latest=await db.get(path);
+      if(latest?.data.leaseUntil===claim.leaseUntil)await db.commit([db.write(path,{...latest.data,status:'queued',leaseUntil:0},precondition(latest))]);
+    } catch(e) {
+      const latest=await db.get(path).catch(()=>null);
+      if(latest?.data.leaseUntil===claim.leaseUntil)await db.commit([db.write(path,{...latest.data,status:'pending',leaseUntil:0},precondition(latest))]).catch(()=>{});
+      throw e;
+    }
+  }
+  async function deliverGoalAchievement(env,db,msg) {
+    const {achievementId:id,tokenId,storeId}=msg.body;
+    if(!PROOF.test(id||'')||!PROOF.test(tokenId||'')||!STORE_ID.test(storeId||'')){msg.ack();return;}
+    const path=`pulseDeliveries/goal_${id}_${tokenId}`,prior=await db.get(path),now=Date.now();
+    if(['sent','skipped'].includes(prior?.data.status)){msg.ack();return;}
+    if(prior?.data.status==='sending'&&prior.data.leaseUntil>now){msg.retry({delaySeconds:30});return;}
+    try{await db.commit([db.write(path,{status:'sending',leaseUntil:now+60000},precondition(prior))]);}catch(e){if(conflict(e)){msg.retry();return;}throw e;}
+    const finish=async status=>{const d=await db.get(path);if(d)await db.commit([db.write(path,{status,leaseUntil:0,sentAt:Date.now()},precondition(d))]);msg.ack();};
+    try {
+      const [doc,t]=await Promise.all([db.get(`pulseGoalAchievements/${id}`),db.get(`pulseTokens/${tokenId}`)]),event=doc?.data;
+      if(!event||!t||event.storeId!==storeId||t.data.storeId!==storeId||event.date!==today()){await finish('skipped');return;}
+      const [a,source]=await Promise.all([db.get(`pulseAccess/${t.data.uid}`),achievementCandidates(db,storeId,event.departmentId)]);
+      const recipient=a&&sellerBy(source.c.data,a.data.sellerId,storeId),current=source.events.find(x=>x.sellerId===event.sellerId&&x.serviceId===event.serviceId);
+      if(!current||event.generation!==salesGeneration(source.marker?.data)||!a?.data.active||a.data.version!==t.data.accessVersion||a.data.storeId!==storeId||!recipient||recipient.deletingJob||Number(a.data.sellerId)===event.sellerId||sellerDepartmentId(recipient)!==event.departmentId){await finish('skipped');return;}
+      await send(env,t.data.token,{...current,storeId,kind:'goal-achievement',saleId:id});
+      await finish('sent');
+    } catch(e) {
+      if(e.unregistered){const t=await db.get(`pulseTokens/${tokenId}`);if(t)await db.commit([db.delete(`pulseTokens/${tokenId}`,precondition(t))]).catch(()=>{});await finish('skipped');return;}
+      const d=await db.get(path);if(d)await db.commit([db.write(path,{status:'pending',leaseUntil:0},precondition(d))]).catch(()=>{});msg.retry();
+    }
+  }
   async function tokenSubscribe(req,env,db,body,method) {
     const s=await seller(req,env,db),token=body.token;
     if(typeof token!=='string'||token.length<20||token.length>4096||/[\s]/.test(token))fail(400,'Jeton de notification invalide.');
@@ -1903,6 +1980,14 @@ export function createWorker(deps={}) {
     const claim={...item.data,status:'dispatching',leaseUntil:now+120000};
     try{await db.commit([db.write(path,claim,precondition(item))]);}catch(e){if(conflict(e))return;throw e;}
     try {
+      const saleForGoal=await db.get(docPath(item.data.storeId,id));
+      if(saleForGoal&&!saleForGoal.data.deletedAt&&saleForGoal.data.businessDate===today()) {
+        const goals=await db.get(`pulseGoals/${await sellerUid(item.data.storeId,saleForGoal.data.sellerId)}`);
+        if((goalTargets(goals?.data.goals?.[`s${saleForGoal.data.serviceId}`],today(),goals?.data.workdays)?.day||0)>0) {
+          const achievementId=await digestBase64(JSON.stringify([item.data.storeId,today(),Number(saleForGoal.data.sellerId),Number(saleForGoal.data.serviceId)]));
+          if(!await db.get(`pulseGoalAchievements/${achievementId}`))await env.PULSE_QUEUE.sendBatch([{body:{kind:'goal-check',storeId:item.data.storeId,departmentId:saleDepartmentId(saleForGoal.data)},delaySeconds:6}]);
+        }
+      }
       const tokens=await db.query('pulseTokens','storeId','EQUAL',item.data.storeId,1001);
       if(tokens.length>1000)throw new Error('Trop d’appareils pour ce magasin');
       // Ne mettre en file que les appareils du département concerné. Les accès
@@ -1943,6 +2028,12 @@ export function createWorker(deps={}) {
     }
   }
   async function consume(env,db,msg) {
+    if(msg.body?.kind==='goal-check') {
+      const {storeId,departmentId}=msg.body;
+      if(!STORE_ID.test(storeId||'')||!STORE_ID.test(departmentId||'')){msg.ack();return;}
+      try{await checkGoalAchievements(env,db,storeId,departmentId);msg.ack();}catch(e){msg.retry();}return;
+    }
+    if(msg.body?.kind==='goal-achievement'){await deliverGoalAchievement(env,db,msg);return;}
     if(msg.body?.kind==='service-delete') {
       const {storeId,jobId}=msg.body;
       if(typeof storeId!=='string'||!STORE_ID.test(storeId)||typeof jobId!=='string'||!SAFE_ID.test(jobId)){msg.ack();return;}
@@ -2048,6 +2139,10 @@ export function createWorker(deps={}) {
       if((Object.hasOwn(selection,'storeId')&&selection.storeId!==owner.storeId)||
          (Object.hasOwn(selection,'sellerId')&&Number(selection.sellerId)!==owner.sellerId))fail(403,'Votre profil a changé. Reconnectez-vous.');
       return method==='GET'?readGoals(db,owner):saveGoals(db,owner,selection,{sellerVersion:s.claims.accessVersion});
+    }
+    if(method==='POST'&&path==='/api/goal-achievements/check') {
+      const s=await seller(req,env,db),person=sellerBy(s.catalog,s.claims.sellerId,s.claims.storeId);
+      return checkGoalAchievements(env,db,s.claims.storeId,sellerDepartmentId(person));
     }
     if(method==='GET'&&path==='/api/summary-goals') {
       const s=await seller(req,env,db),requested=url.searchParams.get('storeId');
@@ -2164,6 +2259,12 @@ export function createWorker(deps={}) {
           const jobs=await db.query('pulseServiceDeletes','status','EQUAL','running',10);
           if(jobs.length)await env.PULSE_QUEUE.sendBatch(jobs.map(job=>({body:{kind:'service-delete',storeId:job.id,jobId:job.data.jobId}})));
         } catch(e){console.warn('PULSE_SERVICE_DELETE_RECOVERY',e?.code||e?.name||'error');}
+        try {
+        for(const status of ['pending','dispatching']) {
+          const achievements=await db.query('pulseGoalAchievements','status','EQUAL',status,1);
+          for(const record of achievements)await dispatchGoalAchievement(env,db,record.id).catch(e=>logPushError('goal-dispatch',e));
+        }
+        } catch(e){console.warn('PULSE_GOAL_ACHIEVEMENT_RECOVERY',e?.code||e?.name||'error');}
         for(const status of ['pending','dispatching']) {
           const jobs=await db.query('pulseOutbox','status','EQUAL',status,1);
           for(const j of jobs)await dispatch(env,db,j.id).catch(e=>logPushError('dispatch',e));

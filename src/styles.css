@@ -1889,3 +1889,14 @@ p,h1,h2,h3 { margin:0; }
   letter-spacing:.1px;
 }
 .service-card.is-sale-confirmed .service-add-label svg { width:16px; height:16px; flex-shrink:0; }
+
+/* Félicitations : une annonce courte, sans confettis ni blocage durable. */
+.goal-achievement-celebration { display:flex; flex-direction:column; align-items:center; gap:18px; padding:18px 6px 28px; text-align:center; }
+.goal-achievement-trophy { width:76px; height:76px; display:grid; place-items:center; background:#fff2bf; color:#8b6810; border:1px solid #e5ca72; border-radius:50%; animation:goal-achievement-enter 500ms ease-out; }
+.goal-achievement-celebration p { font-size:21px; font-weight:750; line-height:1.5; color:#30382c; }
+.goal-achievement-celebration > span:last-child { color:#73776c; font-size:13px; }
+[data-theme='dark'] .goal-achievement-trophy { background:#443a20; border-color:#8d773e; color:#f0d47e; }
+[data-theme='dark'] .goal-achievement-celebration p { color:#f0f2e8; }
+[data-theme='dark'] .goal-achievement-celebration > span:last-child { color:#c0c7b8; }
+@keyframes goal-achievement-enter { from { opacity:0; transform:translateY(6px) scale(.9); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .goal-achievement-trophy { animation:none; } }
