@@ -76,8 +76,8 @@ test('Objectifs : journée vide, aucun objectif, date invalide et lecture hors l
 
 test('Formulaire : référence, aperçu des trois cibles, zéro et priorité mensuelle historique',()=>{
   const html=render(GoalForm,{services:props.services,goals:{s1:{day:4,week:12,month:0,revision:'rev-1'}},workdays:props.workdays,date:props.date,initialServiceId:1,onSave:()=>{}});
-  assert.match(html,/aria-label="Cible de référence"[^>]+value="0"/);
-  assert.match(html,/<option value="month" selected="">Par mois<\/option>/);
+  assert.match(html,/aria-label="Cible de référence"[^>]+value="12"/);
+  assert.match(html,/<option value="week" selected="">Par semaine<\/option>/);
   assert.match(html,/Cible du jour/);assert.match(html,/Cible semaine/);assert.match(html,/Cible mois/);
   assert.match(html,/objectifs à atteindre, pas les ventes déjà réalisées/);
   assert.doesNotMatch(html,/Supprimer l’objectif de ce service/);
@@ -103,7 +103,7 @@ test('Mes objectifs : basculer jour, semaine et mois, puis gérer les objectifs 
     assert.doesNotMatch(nodeText(tree.toJSON()),/Objectifs du mois|octobre 2026|Vos ventes personnelles/);
     assert.doesNotMatch(nodeText(tree.toJSON()),/Tous les services sont affichés/);
     const manage=tree.root.findAllByType('button').find(x=>nodeText(x).includes('Ajouter'));assert(manage);
-    await act(async()=>manage.props.onClick());assert.deepEqual(edits,[3]);
+    await act(async()=>manage.props.onClick());assert.deepEqual(edits,[2]);
     await act(async()=>{tree.update(React.createElement(GoalsPanel,{...custom,goals:{s2:{month:0}}}));});
     assert.equal(tree.root.findAllByType('article').length,0);assert.match(nodeText(tree.toJSON()),/Aucun objectif prévu ce mois-ci/);
     await clickPeriod(tree,'Cette semaine');assert.match(nodeText(tree.toJSON()),/Aucun objectif prévu cette semaine/);
@@ -224,4 +224,35 @@ test('Suppression objectif : bouton réservé à l’administrateur, absent chez
     assert.doesNotMatch(render(GoalForm,{...base,goals}),/Supprimer l’objectif de ce service/);
     assert.match(render(GoalForm,{...base,goals,admin:true}),/Supprimer l’objectif de ce service/);
   }
+});
+
+test('Ajout : période sélectionnée transmise et initialisée sans remplacer une référence existante',async()=>{
+ for(const [period,label] of [['day','Aujourd’hui'],['week','Cette semaine'],['month','Ce mois']]) {
+  let tree;const calls=[];
+  try {
+   await act(async()=>{tree=TestRenderer.create(React.createElement(GoalsPanel,{...props,goals:{},onEdit:(...args)=>calls.push(args)}));});
+   await clickPeriod(tree,label);
+   const button=tree.root.findAllByType('button').find(x=>x.props.className==='goal-manage');
+   await act(async()=>button.props.onClick());assert.deepEqual(calls,[[1,period]]);
+  }finally{if(tree)await act(async()=>tree.unmount());}
+  const html=render(GoalForm,{...props,goals:{},initialPeriod:period,onSave:async()=>{}});
+  assert.match(html,new RegExp(`<option value="${period}" selected="">`));
+ }
+ const existing=render(GoalForm,{...props,initialPeriod:'week',onSave:async()=>{}});
+ assert.match(existing,/<option value="month" selected="">/,'une cible existante garde sa véritable période');
+});
+
+test('Cible zéro ou effacée : retrait automatique sans message de cible manquante',async()=>{
+ for(const admin of [false,true])for(const amount of ['0','']) {
+  let tree;const saved=[];
+  const goals={s1:{day:null,week:null,month:30,revision:'remove-zero-001',...(admin?{minimum:{period:'month',amount:20},personal:{period:'month',amount:30}}:{})}};
+  try {
+   await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{...props,goals,admin,onSave:async body=>{saved.push(body);return {goals:{s1:{...body.values,revision:'remove-zero-002'}}};}}));});
+   await act(async()=>tree.root.findByProps({'aria-label':'Cible de référence'}).props.onChange({target:{value:amount}}));
+   await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));
+   assert.equal(saved.length,1);assert.deepEqual(saved[0].values,{day:null,week:null,month:null});
+   assert.doesNotMatch(nodeText(tree.toJSON()),/Indiquez une cible|Enregistrement non confirmé/);
+   assert.match(nodeText(tree.toJSON()),/Objectif supprimé/);
+  }finally{if(tree)await act(async()=>tree.unmount());}
+ }
 });

@@ -34,7 +34,7 @@ export function parseGoalInputs(inputs) {
   if(!validGoalValues(result))throw new Error(`Saisissez un nombre entier entre 0 et ${GOAL_LIMIT}, ou laissez le champ vide.`);
   return result;
 }
-export function hasGoal(entry) {return GOAL_PERIODS.some(period=>Number.isInteger(entry?.[period])&&entry[period]>=0&&entry[period]<=GOAL_LIMIT);}
+export function hasGoal(entry) {return GOAL_PERIODS.some(period=>Number.isInteger(entry?.[period])&&entry[period]>0&&entry[period]<=GOAL_LIMIT);}
 
 // Les anciens objectifs pouvaient contenir trois valeurs indépendantes : le
 // mensuel est conservé en priorité, puis l'hebdomadaire, puis le quotidien.
@@ -42,7 +42,7 @@ export function hasGoal(entry) {return GOAL_PERIODS.some(period=>Number.isIntege
 export function goalReference(entry) {
   for(const period of ['month','week','day']) {
     const amount=entry?.[period];
-    if(Number.isInteger(amount)&&amount>=0&&amount<=GOAL_LIMIT)return {period,amount};
+    if(Number.isInteger(amount)&&amount>0&&amount<=GOAL_LIMIT)return {period,amount};
   }
   return null;
 }

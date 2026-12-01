@@ -534,7 +534,7 @@ test('Cloud départements : affectations, agrégats privés, historique et notif
   assert.equal((await req(`/api/summary-goals?storeId=${other}`,'GET',undefined,'seller-1')).status,403);
   const aggregate=await req(`/api/summary-goals?storeId=${store}`,'GET',undefined,'seller-1');assert.equal(aggregate.status,200);
   assert.equal(aggregate.body.store.byService.s1.month,30);
-  assert.equal(aggregate.body.store.byService.s2.month,0);
+  assert.equal(aggregate.body.store.byService.s2.month,null);
   assert.equal(aggregate.body.departments.tech.byService.s1.month,10);
   assert.equal(aggregate.body.departments.editorial.byService.s1.month,20);
   assert(!JSON.stringify(aggregate.body).includes('workdays'));assert(!JSON.stringify(aggregate.body).includes('Morgan'));

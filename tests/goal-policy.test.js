@@ -23,8 +23,9 @@ test('Minimum futur : hausse, retour jusqu’au seuil et période verrouillée',
   assert.deepEqual(entry,{...month(50),minimum:{period:'month',amount:20},personal:{period:'month',amount:50}});
   entry=updateGoalEntry(entry,month(20));assert.equal(entry.month,20);assert.equal(entry.minimum.amount,20);
   const zero=updateGoalEntry(null,month(0),{admin:true});
-  assert.equal(updateGoalEntry(zero,month(0)).month,0);
-  assert.throws(()=>updateGoalEntry(zero,empty),/minimum/);
+  assert.deepEqual(zero,empty);
+  assert.deepEqual(updateGoalEntry(zero,month(0)),empty);
+  assert.deepEqual(updateGoalEntry(zero,empty),empty);
 });
 
 test('Admin : conserve une hausse personnelle si la période reste identique',()=>{
@@ -44,4 +45,13 @@ test('Un minimum mal formé ne peut pas être contourné côté vendeur',()=>{
   const invalid={...month(50),minimum:{period:'month',amount:'20'}};
   assert.throws(()=>updateGoalEntry(invalid,month(1)),/illisible/);
   assert.deepEqual(updateGoalEntry(invalid,month(5),{admin:true}).minimum,{period:'month',amount:5});
+});
+
+test('Zéro : retire entièrement la référence, le minimum et la hausse sans toucher aux autres services',()=>{
+ const previous={...month(50),minimum:{period:'month',amount:20},personal:{period:'month',amount:50}};
+ assert.deepEqual(updateGoalEntry(previous,month(0),{admin:true}),empty);
+ assert.deepEqual(updateGoalEntry(month(30),month(0)),empty);
+ assert.equal(goalMinimum({minimum:{period:'month',amount:0}}),null);
+ assert.deepEqual(updateGoalEntry({month:0,minimum:{period:'month',amount:0}},empty),empty);
+ assert.throws(()=>updateGoalEntry(previous,month(0)),/minimum/,'un vendeur ne peut pas supprimer une contrainte administrateur');
 });

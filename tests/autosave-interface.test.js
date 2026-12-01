@@ -34,7 +34,7 @@ function stubWindow() {
   return {listeners,setAccept(value){accept=value;},restore(){if(old)Object.defineProperty(globalThis,'window',old);else delete globalThis.window;}};
 }
 
-test('Cible : sauvegarde automatique différée, zéro valide et champ vide jamais assimilé à une suppression',async()=>{
+test('Cible : sauvegarde automatique différée, zéro et champ vide retirent la cible',async()=>{
   const env=stubWindow(),calls=[];let tree;
   try {
     await act(async()=>{tree=TestRenderer.create(React.createElement(Harness,{save:async body=>{calls.push(body);return response(1,body.values.month,`goal-rev-00${calls.length+2}`);}}));});
@@ -42,10 +42,11 @@ test('Cible : sauvegarde automatique différée, zéro valide et champ vide jama
     await act(async()=>{enter(tree,'4');enter(tree,'42');await wait(1250);});
     assert.equal(calls.length,1);assert.deepEqual(calls[0].values,{day:null,week:null,month:42});
     assert.match(text(tree.toJSON()),/enregistrés automatiquement/);
-    await act(async()=>{enter(tree,'0');await wait(1250);});assert.equal(calls.length,2);assert.equal(calls[1].values.month,0);assert.equal(calls[1].revision,'goal-rev-003');
-    await act(async()=>{enter(tree,'');await wait(1250);});assert.equal(calls.length,2);assert.match(text(tree.toJSON()),/Indiquez une cible/);
-    assert.equal(field(tree).props.value,'','la saisie invalide reste visible');
-    await act(async()=>button(tree,'Annuler la saisie non enregistrée').props.onClick());assert.equal(field(tree).props.value,'0');
+    await act(async()=>{enter(tree,'0');await wait(1250);});assert.equal(calls.length,2);assert.equal(calls[1].values.month,null);assert.equal(calls[1].revision,'goal-rev-003');
+    assert.equal(field(tree).props.value,'');assert.doesNotMatch(text(tree.toJSON()),/Indiquez une cible/);
+    await act(async()=>{enter(tree,'42');await wait(1250);});assert.equal(calls.length,3);
+    await act(async()=>{enter(tree,'');await wait(1250);});assert.equal(calls.length,4);assert.deepEqual(calls[3].values,{day:null,week:null,month:null});
+    assert.equal(field(tree).props.value,'');assert.doesNotMatch(text(tree.toJSON()),/Indiquez une cible/);
   } finally {if(tree)await act(async()=>tree.unmount());env.restore();}
 });
 

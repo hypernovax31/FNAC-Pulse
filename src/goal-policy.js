@@ -6,7 +6,7 @@ function validReference(value) {
 }
 export function goalMinimum(entry) {
   const value=entry?.minimum;
-  return validReference(value)?{period:value.period,amount:value.amount}:null;
+  return validReference(value)&&value.amount>0?{period:value.period,amount:value.amount}:null;
 }
 
 // Fonction commune au Worker et au serveur de développement. Les entrées
@@ -14,7 +14,7 @@ export function goalMinimum(entry) {
 export function updateGoalEntry(previous,values,{admin=false}={}) {
   if(!validGoalValues(values))throw new Error('Objectif invalide.');
   const reference=goalReference(values),minimum=goalMinimum(previous);
-  const fields=Object.fromEntries(GOAL_PERIODS.map(period=>[period,values[period]]));
+  const fields=Object.fromEntries(GOAL_PERIODS.map(period=>[period,values[period]===0?null:values[period]]));
   if(admin) {
     // Une suppression administrative explicite efface cible et minimum.
     if(!reference)return fields;
@@ -26,7 +26,7 @@ export function updateGoalEntry(previous,values,{admin=false}={}) {
     return {...fields,minimum:reference,...(personal?{personal}:{})};
   }
   // Ne jamais traiter un minimum corrompu comme s'il n'existait pas.
-  if(previous?.minimum!=null&&!minimum)throw new Error('Minimum administrateur illisible. Contactez un administrateur.');
+  if(previous?.minimum!=null&&!minimum&&!validReference(previous.minimum))throw new Error('Minimum administrateur illisible. Contactez un administrateur.');
   if(minimum) {
     if(!reference||reference.period!==minimum.period||reference.amount<minimum.amount)
       throw new Error('Respectez le minimum et la période fixés par l’administrateur.');

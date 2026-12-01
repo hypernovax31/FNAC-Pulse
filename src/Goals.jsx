@@ -13,20 +13,20 @@ const REFERENCE_LABELS = {day:'par jour travaillé',week:'par semaine',month:'pa
 const numberFormat=new Intl.NumberFormat('fr-FR');
 const formatNumber = value => value===null?'—':numberFormat.format(value);
 const referenceInputs = (period,amount) => Object.fromEntries(GOAL_PERIODS.map(p=>[p,p===period?amount:'']));
-function formReference(entry,admin=false) {
+function formReference(entry,admin=false,initialPeriod='month') {
   const reference=(admin&&goalMinimum(entry))||goalReference(entry);
-  return reference?{period:reference.period,amount:String(reference.amount)}:{period:'month',amount:''};
+  return reference?{period:reference.period,amount:String(reference.amount)}:{period:GOAL_PERIODS.includes(initialPeriod)?initialPeriod:'month',amount:''};
 }
 
 // Utilisé par le vendeur et par l'administration pour garder les mêmes règles.
-export function GoalForm({services,goals,workdays,initialServiceId,onSave,onCancel,disabled=false,showPlanning=false,admin=false,date=parisToday()}) {
+export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod,onSave,onCancel,disabled=false,showPlanning=false,admin=false,date=parisToday()}) {
   const initial=services.find(s=>String(s.id)===String(initialServiceId))?.id||services[0]?.id||'';
   const [service,setService]=useState(String(initial));
   const goalsRef=useRef(goals);goalsRef.current=goals;
   const current=goals?.[`s${service}`],minimum=goalMinimum(current),effective=goalReference(current);
   const sellerTargets=effective?goalTargets(current,date,workdays):null;
   const editor=useAutomaticSave({
-    remoteValue:formReference(current,admin),remoteVersion:current?.revision||null,disabled:disabled||!service,
+    remoteValue:formReference(current,admin,initialPeriod),remoteVersion:current?.revision||null,disabled:disabled||!service,
     equals:(a,b)=>{
       if(a?.remove||b?.remove)return !!a?.remove===!!b?.remove;
       if(!a.amount&&!b.amount)return true;
@@ -34,17 +34,17 @@ export function GoalForm({services,goals,workdays,initialServiceId,onSave,onCanc
     },
     validate:value=>{
       if(value.remove)return '';
-      let values;try{values=parseGoalInputs(referenceInputs(value.period,value.amount));}catch(e){return e.message;}
-      if(!hasGoal(values))return admin?'Indiquez une cible de référence. Pour supprimer un objectif, utilisez l’action de suppression.':'Indiquez une cible de référence.';
+      try{parseGoalInputs(referenceInputs(value.period,value.amount));}catch(e){return e.message;}
       if(!admin&&minimum&&(value.period!==minimum.period||Number(value.amount)<minimum.amount))return 'Respectez le minimum et la période fixés par l’administrateur.';
       return '';
     },
     onSave:async(value,revision)=>{
-      const values=value.remove?{day:null,week:null,month:null}:parseGoalInputs(referenceInputs(value.period,value.amount));
+      const removed=value.remove||value.amount.trim()===''||Number(value.amount)===0;
+      const values=removed?{day:null,week:null,month:null}:parseGoalInputs(referenceInputs(value.period,value.amount));
       const result=await onSave({serviceId:Number(service),values,revision});
       const next=result?.goals?.[`s${service}`];
       if(!next||typeof next.revision!=='string')throw new Error('Enregistrement non confirmé. Vérifiez les dernières valeurs avant de réessayer.');
-      return {value:formReference(next,admin),version:next.revision,...(value.remove?{notice:'Objectif supprimé.'}:{})};
+      return {value:formReference(next,admin,initialPeriod),version:next.revision,...(removed?{notice:'Objectif supprimé.'}:{})};
     },
   });
   const {period:basis,amount}=editor.draft;
@@ -53,7 +53,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,onSave,onCanc
   async function loadService(id) {
     if(!await editor.flush())return;
     const next=goalsRef.current?.[`s${id}`];
-    editor.reset(formReference(next,admin),next?.revision||null);setService(String(id));
+    editor.reset(formReference(next,admin,initialPeriod),next?.revision||null);setService(String(id));
   }
   function changeBasis(period) {
     // Un changement de période admin peut effacer la hausse personnelle : il
@@ -89,7 +89,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,onSave,onCanc
       <label><span className="form-label">{admin?'PÉRIODE':'PÉRIODE DE RÉFÉRENCE'}</span><select className="text-input" aria-label="Période de référence" value={basis} onChange={e=>changeBasis(e.target.value)} disabled={disabled||!service||(!admin&&!!minimum)}>
         <option value="day">Par jour travaillé</option><option value="week">Par semaine</option><option value="month">Par mois</option>
       </select></label>
-      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!admin&&minimum?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={amount} disabled={disabled||!service} onChange={e=>{const value=e.target.value;editor.change({period:editor.current().period,amount:value});}} onBlur={()=>{if(!admin&&minimum&&(editor.current().amount===''||Number(editor.current().amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}} required/></label>
+      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!admin&&minimum?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={amount} disabled={disabled||!service} onChange={e=>{const value=e.target.value;editor.change({period:editor.current().period,amount:value});}} onBlur={()=>{if(!admin&&minimum&&(editor.current().amount===''||Number(editor.current().amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}}/></label>
     </div>
     {admin?<details className="admin-minimum-equivalents"><summary><span><strong>Objectifs calculés par</strong><small>Jour · Semaine · Mois</small></span><ChevronDown size={18} aria-hidden="true"/></summary>{minimumPreview}</details>:minimumPreview}
     <AutoSaveStatus showRecovery={admin||!minimum} editor={editor} saved="Objectifs enregistrés automatiquement." conflict="Cet objectif a été modifié ailleurs. Votre saisie n’a pas été enregistrée."/>
@@ -169,7 +169,7 @@ export function GoalCards({rows,period,stats,offline,onEdit}) {
   return <div className="goals-grid">{rows.map(({service,targets,configured})=>{
     const action=configured?`Modifier les objectifs ${service.name}`:`Définir un objectif ${service.name}`;
     return <article className={`goal-card${configured?'':' is-unconfigured'}`} key={service.id}>
-      <button type="button" className="goal-card-edit" aria-label={action} title={action} onClick={()=>onEdit(service.id)} disabled={offline}>
+      <button type="button" className="goal-card-edit" aria-label={action} title={action} onClick={()=>onEdit(service.id,period)} disabled={offline}>
         <strong>{service.name}</strong>{configured?<Pencil size={15} aria-hidden="true"/>:<Plus size={15} aria-hidden="true"/>}
       </button>
       <GoalMetric service={service} period={period} target={targets?.[period]??null} stats={stats} configured={configured}/>
@@ -192,7 +192,7 @@ export function GoalsPanel({services,goals,workdays,stats,loading,error,offline,
     <VisibleFeedback message={retried.feedback?.message} tone={retried.feedback?.tone} revision={retried.revision} actionLabel={retried.feedback?.tone==='error'?'Réessayer':''} onAction={retried.retry}/>
     {retried.feedback?.tone==='success'&&<span className="sr-only" role="status">{retried.feedback.message}</span>}
     <div className="goals-heading"><div><div className="section-kicker"><span className="kicker-line"/> VOTRE PROGRESSION</div><h2 id="personal-goals-title">Mes objectifs</h2></div>
-      {goals&&services.length>0&&<button type="button" className="goal-manage" onClick={()=>onEdit(nextService?.id||null)} disabled={offline}>
+      {goals&&services.length>0&&<button type="button" className="goal-manage" onClick={()=>onEdit(nextService?.id||null,period)} disabled={offline}>
         {nextService?<Plus size={15}/>:<Pencil size={14}/>} <span>{configured.length===0?'Définir':nextService?'Ajouter':'Gérer'}</span>
       </button>}
     </div>
@@ -204,7 +204,7 @@ export function GoalsPanel({services,goals,workdays,stats,loading,error,offline,
       </div>
       {invalidDate?<div className="goals-empty"><span className="goals-empty-icon"><Target size={20}/></span><div><strong>Les cibles {periodName} sont indisponibles.</strong><p>Impossible de calculer les objectifs sans une date valide. Actualisez votre espace.</p>{!offline&&<button type="button" onClick={retried.retry}>Réessayer</button>}</div></div>
       :rows.length?<GoalCards rows={rows} period={period} stats={stats} offline={offline} onEdit={onEdit}/>
-      :<div className="goals-empty"><span className="goals-empty-icon"><Target size={20}/></span><div><strong>{services.length?emptyTitle:'Aucun service disponible.'}</strong><p>{services.length?'Pensez à ajouter vos objectifs.':'Les services actifs apparaîtront ici lorsqu’ils seront disponibles.'}</p>{configured.length===0&&services.length>0&&<button type="button" onClick={()=>onEdit(nextService?.id||null)} disabled={offline}>Définir un objectif <ArrowRight size={13}/></button>}</div></div>}
+      :<div className="goals-empty"><span className="goals-empty-icon"><Target size={20}/></span><div><strong>{services.length?emptyTitle:'Aucun service disponible.'}</strong><p>{services.length?'Pensez à ajouter vos objectifs.':'Les services actifs apparaîtront ici lorsqu’ils seront disponibles.'}</p>{configured.length===0&&services.length>0&&<button type="button" onClick={()=>onEdit(nextService?.id||null,period)} disabled={offline}>Définir un objectif <ArrowRight size={13}/></button>}</div></div>}
     </>}
     {error&&goals&&!offline&&<p className="goal-sync-warning" role="alert">Dernières valeurs affichées · {error} <button type="button" onClick={retried.retry}>Réessayer</button></p>}
   </section>;
