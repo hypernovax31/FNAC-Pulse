@@ -216,7 +216,7 @@ export async function sendFcm(env,token,sale) {
   const icon=new URL('icons/icon-192-v3.png',appUrl).href;
   const r=await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/messages:send`,{
     method:'POST',headers:{Authorization:`Bearer ${access}`,'content-type':'application/json'},
-    body:JSON.stringify({message:{token,notification:{title:sale.kind==='goal-achievement'?'Objectif atteint !':'Une vente pour l’équipe !',body:sale.kind==='goal-achievement'?achievementMessage(sale.serviceName,sale.sellerName):saleMessage(sale.serviceName,sale.sellerName)},
+    body:JSON.stringify({message:{token,notification:{title:sale.kind==='goal-achievement'?'Objectif atteint !':'Ventes pour l’équipe !',body:sale.kind==='goal-achievement'?achievementMessage(sale.serviceName,sale.sellerName):saleMessage(sale.serviceName,sale.sellerName,sale.count)},
       // Trois impulsions courtes, uniquement lorsque le navigateur et le
       // système autorisent encore cette option Web Push non standard.
       webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{icon,badge:icon,tag:`${sale.kind==='goal-achievement'?'goal':'sale'}-${sale.saleId}`,vibrate:[70,70,70,70,70]},fcm_options:{link:appUrl.href}},
@@ -241,6 +241,7 @@ export function createWorker(deps={}) {
   const lookupAccount=deps.lookupFirebaseAccount || lookupFirebaseAccount;
   const send=deps.sendFcm || sendFcm;
   const directoryFetch=deps.fetchDirectory || fetch;
+  const notificationNow=deps.notificationNow || Date.now;
 
   async function refreshDirectory(db) {
     const started=Date.now(),when=new Date(started).toISOString();
@@ -1967,6 +1968,37 @@ export function createWorker(deps={}) {
     }
     return {ok:true};
   }
+  // Groupe persistant, fenêtre fixe de 10 s ouverte par la première vente.
+  // Préconditions atomiques : deux dispatchs concurrents rejoignent le même groupe.
+  async function groupNotification(db,id,sale) {
+    if(!isId(sale.serviceId))return;
+    const key=await digestBase64(JSON.stringify([sale.storeId,sale.sellerId,sale.serviceId,saleDepartmentId(sale),sale.businessDate,sale.generation||'']));
+    const pointerPath=`pulseNotificationWindows/${key}`;
+    for(let attempt=0;attempt<10;attempt++) {
+      const [outbox,pointer]=await Promise.all([db.get(`pulseOutbox/${id}`),db.get(pointerPath)]);
+      if(!outbox||outbox.data.notificationGroupId||outbox.data.status==='reset')return;
+      const now=notificationNow(),oldId=pointer?.data.groupId;
+      const old=oldId?await db.get(`pulseNotificationGroups/${oldId}`):null;
+      const join=old&&old.data.closesAt>now&&old.data.saleIds.length<200;
+      const groupId=join?oldId:id,path=`pulseNotificationGroups/${groupId}`;
+      const group=join?{...old.data,readyAt:Math.max(old.data.closesAt,now+6000),saleIds:[...new Set([...old.data.saleIds,id])]}:{storeId:sale.storeId,sellerId:sale.sellerId,serviceId:sale.serviceId,departmentId:saleDepartmentId(sale),businessDate:sale.businessDate,generation:sale.generation||'',closesAt:now+10000,readyAt:now+10000,saleIds:[id]};
+      try {
+        await db.commit([db.write(pointerPath,{groupId},precondition(pointer)),db.write(path,group,precondition(join?old:null)),db.write(`pulseOutbox/${id}`,{...outbox.data,notificationGroupId:groupId},precondition(outbox))]);return;
+      }catch(e){if(!conflict(e))throw e;}
+    }
+    throw new Error('Notification group contention');
+  }
+  async function groupMembers(db,group,tokenId) {
+    const rows=await db.getMany(group.saleIds.flatMap(id=>[docPath(group.storeId,id),`pulseOutbox/${id}`]));
+    const marker=await db.get(salesMarkerPath(group.storeId)),generation=salesGeneration(marker?.data),members=[];
+    for(let i=0;i<rows.length;i+=2) {
+      const sale=rows[i]?.data,outbox=rows[i+1]?.data;
+      if(sale&&outbox&&!sale.deletedAt&&outbox.status!=='reset'&&saleInGeneration(sale,generation)&&saleInGeneration(outbox,generation)&&
+        sale.storeId===group.storeId&&sale.sellerId===group.sellerId&&sale.serviceId===group.serviceId&&saleDepartmentId(sale)===group.departmentId&&sale.businessDate===group.businessDate&&
+        outbox.storeId===group.storeId&&outbox.notificationGroupId===group.id&&outbox.originTokenId!==tokenId&&Date.now()-outbox.createdAt<=3600000)members.push({sale,outbox});
+    }
+    return members;
+  }
   async function dispatch(env,db,id) {
     if(!env.PULSE_QUEUE)return;
     const path=`pulseOutbox/${id}`,item=await db.get(path),now=Date.now();
@@ -1988,6 +2020,7 @@ export function createWorker(deps={}) {
           if(!await db.get(`pulseGoalAchievements/${achievementId}`))await env.PULSE_QUEUE.sendBatch([{body:{kind:'goal-check',storeId:item.data.storeId,departmentId:saleDepartmentId(saleForGoal.data)},delaySeconds:6}]);
         }
       }
+      if(saleForGoal&&!saleForGoal.data.deletedAt)await groupNotification(db,id,saleForGoal.data);
       const tokens=await db.query('pulseTokens','storeId','EQUAL',item.data.storeId,1001);
       if(tokens.length>1000)throw new Error('Trop d’appareils pour ce magasin');
       // Ne mettre en file que les appareils du département concerné. Les accès
@@ -2016,7 +2049,7 @@ export function createWorker(deps={}) {
       // Délai minimal avant tout envoi push : la fenêtre « Annuler » de la
       // PWA peut retirer une vente avant que les collègues ne soient notifiés
       // (le consommateur revérifie la vente juste avant l'appel à FCM).
-      const NOTIFY_DELAY_SECONDS=6;
+      const NOTIFY_DELAY_SECONDS=10;
       for(let i=0;i<eligible.length;i+=100)await env.PULSE_QUEUE.sendBatch(eligible.slice(i,i+100).map(t=>({body:{saleId:id,tokenId:t.id,storeId:item.data.storeId},delaySeconds:NOTIFY_DELAY_SECONDS})));
       const current=await db.get(path);
       if(current?.data.status==='dispatching')await db.commit([db.write(path,{...current.data,status:'queued',leaseUntil:0},precondition(current))]);
@@ -2078,9 +2111,22 @@ export function createWorker(deps={}) {
       } catch(e){console.warn('PULSE_SALES_RESET',e?.code||e?.name||'error');msg.retry();}
       return;
     }
-    const {saleId,tokenId,storeId}=msg.body||{};
+    let {saleId,tokenId,storeId}=msg.body||{};
     if(!SAFE_ID.test(saleId||'')||!PROOF.test(tokenId||'')||!STORE_ID.test(storeId||'')){msg.ack();return;}
-    const path=`pulseDeliveries/${saleId}_${tokenId}`,prior=await db.get(path),now=Date.now();
+    let group=null,deliveryId=saleId;
+    try {
+      const initial=await db.get(`pulseOutbox/${saleId}`);
+      if(initial?.data.notificationGroupId) {
+        const id=initial.data.notificationGroupId,doc=await db.get(`pulseNotificationGroups/${id}`);
+        if(!doc||doc.data.storeId!==storeId){msg.ack();return;}
+        group={...doc.data,id};deliveryId=`batch_${id}`;
+        if(group.readyAt>notificationNow()){msg.retry({delaySeconds:Math.max(1,Math.ceil((group.readyAt-notificationNow())/1000))});return;}
+        const members=await groupMembers(db,group,tokenId);
+        if(!members.length){msg.ack();return;}
+        saleId=members[0].outbox.saleId;
+      }
+    } catch(e){logPushError('group',e);msg.retry();return;}
+    const path=`pulseDeliveries/${deliveryId}_${tokenId}`,prior=await db.get(path),now=Date.now();
     if(prior?.data.status==='sent'||prior?.data.status==='skipped'){msg.ack();return;}
     if(prior?.data.status==='sending'&&prior.data.leaseUntil>now){msg.retry({delaySeconds:30});return;}
     const claim={status:'sending',leaseUntil:now+60000};
@@ -2108,7 +2154,13 @@ export function createWorker(deps={}) {
       const latestGeneration=salesGeneration(latestMarker?.data);
       if(!latestSale||latestSale.data.deletedAt||!latestOutbox||latestOutbox.data.status==='reset'||latestOutbox.data.storeId!==storeId||
          !saleInGeneration(latestSale.data,latestGeneration)||!saleInGeneration(latestOutbox.data,latestGeneration)) {await skip();return;}
-      stage='fcm';await send(env,tokenDoc.data.token,latestOutbox.data);
+      let payload=latestOutbox.data;
+      if(group) {
+        const members=await groupMembers(db,group,tokenId);
+        if(!members.length){await skip();return;}
+        payload={...members[0].outbox,saleId:group.id,count:members.length};
+      }
+      stage='fcm';await send(env,tokenDoc.data.token,payload);
       stage='mark';const current=await db.get(path);if(current)await db.commit([db.write(path,{status:'sent',leaseUntil:0,sentAt:Date.now()},precondition(current))]);
       msg.ack();
     } catch(e) {

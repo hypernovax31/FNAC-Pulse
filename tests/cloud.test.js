@@ -1,6 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorker} from '../worker/index.js';
+import {createWorker as realCreateWorker} from '../worker/index.js';
+// Le harnais consomme immédiatement la Queue : avancer son horloge de fenêtre
+// simule le délai Cloudflare sans ralentir chaque test de dix secondes.
+function createWorker(deps) {
+  let clock=Date.now();
+  const worker=realCreateWorker({...deps,notificationNow:()=>clock});
+  const queue=worker.queue.bind(worker);
+  worker.queue=(...args)=>{clock+=10001;return queue(...args)};
+  return worker;
+}
 import {digestBase64,pinMac} from '../worker/firebase.js';
 import {pinProof} from '../src/pin.js';
 import {summarize,periodStarts,earliestDate,parisToday} from '../src/cloud-stats.js';
@@ -2730,4 +2739,60 @@ test('Objectifs atteints : annonces serveur idempotentes, appareils collègues u
  await worker.scheduled({cron:'*/2 * * * *'},env,ctx);await Promise.all(waits.splice(0));
  assert.equal((await db.get('pulseGoalAchievements/expired-daily')).data.status,'expired');
 
+});
+
+test('Notifications groupées : 10 secondes, vendeur/service, annulations, concurrence et reprise',async()=>{
+ const db=new MemoryDb(),queued=[],sent=[],identities=new Map(),waits=[];let clock=Date.now();
+ const worker=realCreateWorker({createDb:()=>db,notificationNow:()=>clock,verifyIdToken:async(_env,t)=>{if(!identities.has(t))throw Error('invalid');return identities.get(t);},sendFcm:async(_env,token,sale)=>sent.push({token,sale})});
+ const env={FIREBASE_PROJECT_ID:'demo-fnac',PULSE_QUEUE:{async sendBatch(items){queued.push(...items);}}},ctx={waitUntil(p){waits.push(p);}};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ const store=LEGACY_STORE_ID,c=(await db.get('pulse/catalog')).data;
+ for(let id=1;id<=3;id++) {
+  const uid=`group-seller-${id}`;identities.set(`seller-${id}`,{sub:uid,role:'seller',storeId:store,sellerId:id,sellerKey:`s${id}`,accessVersion:'v1'});
+  await db.commit([db.write(`pulseAccess/${uid}`,{active:true,storeId:store,sellerId:id,version:'v1'})]);
+  const token=`group-notification-token-${id}-1234567890`,tokenId=await digestBase64(token);
+  await db.commit([db.write(`pulseTokens/${tokenId}`,{token,uid,storeId:store,accessVersion:'v1'})]);
+ }
+ const add=async(id,serviceId=1,seller=1)=>{
+  const r=await worker.fetch(new Request('https://worker.test/api/sales',{method:'POST',headers:{authorization:`Bearer seller-${seller}`,'content-type':'application/json'},body:JSON.stringify({serviceId,requestId:id})}),env,ctx);
+  assert.equal(r.status,200);await Promise.all(waits.splice(0));
+ };
+ const consume=async body=>{const m=makeMessage(body);await worker.queue({messages:[m]},env);return m;};
+ await Promise.all([add('group-sale-000001'),add('group-sale-000002'),add('group-sale-000003')]);
+ let groups=await db.query('pulseNotificationGroups');assert.equal(groups.length,1);assert.equal(groups[0].data.saleIds.length,3);
+ assert(queued.every(e=>e.delaySeconds===10));
+ const early=await consume(queued[0].body);assert(early.retried);assert.equal(sent.length,0,'attendre toute la fenêtre');
+ // L'annulation du premier membre n'empêche pas l'envoi des deux autres.
+ const first=await db.get(`pulseStores/${store}/sales/${groups[0].id}`);await db.commit([db.write(first.name,{...first.data,deletedAt:'cancelled'})]);
+ clock+=10000;
+ const jobs=queued.splice(0).map(x=>x.body);
+ await worker.queue({messages:jobs.map(makeMessage)},env);
+ assert.equal(sent.length,2,'une notification par appareil collègue, aucun auteur');assert(sent.every(x=>x.sale.count===2));
+ assert(sent.every(x=>!x.token.includes('token-1-')));
+ await worker.queue({messages:jobs.map(makeMessage)},env);assert.equal(sent.length,2,'reprise sans doublon');
+ // À la frontière suivante, un nouveau groupe est créé, sans réutiliser le tag précédent.
+ await add('group-sale-000004');groups=await db.query('pulseNotificationGroups');assert.equal(groups.length,2);
+ const newGroup=(await db.get('pulseOutbox/group-sale-000004')).data.notificationGroupId;assert.notEqual(newGroup,first.id);
+ // Services et vendeurs différents restent indépendants.
+ await add('group-sale-000005',2);await add('group-sale-000006',1,2);
+ assert.equal((await db.query('pulseNotificationGroups')).length,4);
+ clock+=10000;
+ const next=queued.splice(0).map(x=>x.body);
+ await worker.queue({messages:next.map(makeMessage)},env);assert.equal(sent.length,8);
+ assert(sent.slice(2).every(x=>x.sale.count===1));
+ // Deux consommateurs simultanés ne remettent pas le groupe deux fois à FCM.
+ await add('group-sale-000007',3);clock+=10000;
+ const concurrent=queued.splice(0).map(x=>x.body),before=sent.length;
+ await Promise.all(concurrent.flatMap(body=>[consume(body),consume(body)]));
+ assert.equal(sent.length,before+2);
+ // Un groupe entièrement annulé n'est pas notifié.
+ await add('group-sale-000008',4);
+ const cancelled=await db.get(`pulseStores/${store}/sales/group-sale-000008`);await db.commit([db.write(cancelled.name,{...cancelled.data,deletedAt:'cancelled'})]);clock+=10000;
+ await worker.queue({messages:queued.splice(0).map(x=>makeMessage(x.body))},env);assert.equal(sent.length,before+2);
+ // Une vente arrivée à la dernière seconde conserve sa fenêtre Annuler de 6 s.
+ await add('group-sale-000009',5);clock+=9000;await add('group-sale-000010',5);
+ const lateJobs=queued.splice(0).map(x=>x.body);clock+=1000;
+ assert((await consume(lateJobs[0])).retried);assert.equal(sent.length,before+2);
+ const late=await db.get(`pulseStores/${store}/sales/group-sale-000010`);await db.commit([db.write(late.name,{...late.data,deletedAt:'cancelled'})]);clock+=5000;
+ await worker.queue({messages:lateJobs.map(makeMessage)},env);assert.equal(sent.length,before+4);assert(sent.slice(-2).every(x=>x.sale.count===1));
 });

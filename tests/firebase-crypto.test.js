@@ -37,7 +37,11 @@ test('Firebase : signature des jetons, OAuth, PIN et requête FCM',async()=>{
       assert.equal(body.message.notification.title,'Objectif atteint !');
       assert.equal(body.message.webpush.notification.tag,'goal-fake-goal');
       assert.equal(body.message.data.sellerId,'1');
-    } else assert.equal(body.message.notification.body,'1 DMax fait par Morgan 👍');
+    } else {
+      assert.equal(body.message.notification.title,'Ventes pour l’équipe !');
+      assert.equal(body.message.notification.body,body.message.data.saleId==='fake-group'?'3 DMax faits par Morgan ✌️☝️':'1 DMax fait par Morgan 👍');
+      assert(!JSON.stringify(body).includes('from Fnac Pulse'));
+    }
     assert.equal(body.message.webpush.notification.icon,'https://example.test/FNAC-Pulse/icons/icon-192-v3.png');
     assert.deepEqual(body.message.webpush.notification.vibrate,[70,70,70,70,70]);
     assert.equal(body.message.webpush.notification.silent,undefined); // ne neutralise pas les réglages système
@@ -50,8 +54,9 @@ test('Firebase : signature des jetons, OAuth, PIN et requête FCM',async()=>{
     const sale={sellerName:'Morgan Dupont',serviceName:'DMax',saleId:'fake-sale',storeId:'demo-store'};
     await sendFcm(env,'fake-fcm-registration-token',sale);
     await sendFcm(env,'fake-fcm-registration-token',{...sale,kind:'goal-achievement',saleId:'fake-goal',sellerId:1,departmentId:'tech',date:'2026-11-02'});
+    await sendFcm(env,'fake-fcm-registration-token',{...sale,saleId:'fake-group',count:3});
     failFcm=true;await assert.rejects(sendFcm(env,'fake-fcm-registration-token',sale),e=>e.unregistered===true&&e.status===404&&e.fcmCode==='UNREGISTERED');
-    assert.equal(oauthCalls,1);assert.equal(fcmCalls,3);
+    assert.equal(oauthCalls,1);assert.equal(fcmCalls,4);
   } finally {globalThis.fetch=original;}
 });
 
