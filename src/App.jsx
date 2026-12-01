@@ -50,7 +50,15 @@ function ToolsIcon({size=24,strokeWidth=2}) {
     <g transform="translate(24 0) scale(-1 1)"><path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/></g>
   </svg>;
 }
-const icons = { play:Play, phone:Smartphone, devices:MonitorSmartphone, shield:ShieldCheck, package:PackageCheck, badge:BadgePlus, repeat:Repeat2, refresh:RefreshCw, tv:Tv, wifi:Wifi, other:MoreHorizontal, tools:ToolsIcon, 'shield-plain':Shield, 'hard-hat':HardHat, 'id-card':IdCard, dollar:DollarSign };
+// Cafetière protégée : pictogramme vectoriel lisible à petite taille pour ASSU PEM.
+function CoffeeShieldIcon({size=24,strokeWidth=1.8}) {
+  return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 3h12v4H3zM4 7v12M3 20h9M13 7v2M8 7v3M6 12h5v3a2.5 2.5 0 0 1-5 0zM11 12h1a1.5 1.5 0 0 1 0 3h-1"/>
+    <path d="m18 10 4 1.6v4.1c0 3-2 4.8-4 6.3-2-1.5-4-3.3-4-6.3v-4.1z"/>
+    <path d="m16.3 15.5 1.2 1.3 2.3-2.6"/>
+  </svg>;
+}
+const icons = { play:Play, phone:Smartphone, devices:MonitorSmartphone, shield:ShieldCheck, package:PackageCheck, badge:BadgePlus, repeat:Repeat2, refresh:RefreshCw, tv:Tv, wifi:Wifi, other:MoreHorizontal, 'coffee-shield':CoffeeShieldIcon, tools:ToolsIcon, 'shield-plain':Shield, 'hard-hat':HardHat, 'id-card':IdCard, dollar:DollarSign };
 const iconColors = ['sun','lavender','blue','mint','peach','sun','lavender','mint','blue','peach','sun'];
 const avatarColors = ['#f0c84e','#cbdacf','#d4dbed','#ead4bc','#e8cdd2','#d6d2e8','#d0e2df','#f3d7be'];
 function getSession() { try { const a=JSON.parse(localStorage.getItem(SESSION_KEY));return a?.storeId&&a?.sellerId?a:null; } catch {return null;} }

@@ -21,3 +21,9 @@ test('Pictogrammes : services historiques, réordonnés et renommés', () => {
     assert.equal(JSON.stringify(service),before); // aucun changement du catalogue en base
   }
 });
+
+test('ASSU PEM : cafetière et bouclier, sans modifier les autres icônes',()=>{
+ for(const name of ['ASSU PEM','Assu. PEM','Assurance PEM','Assurances PEM','Assurance petit électroménager','Assurances petit électroménager'])assert.equal(serviceIconKey({id:98,name,icon:'other'}),'coffee-shield');
+ assert.equal(serviceIconKey({id:98,name:'Autre service',icon:'other'}),'other');
+ assert.equal(serviceIconKey({id:98,name:'Service personnalisé',icon:'tv'}),'tv');
+});
