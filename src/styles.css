@@ -1900,3 +1900,23 @@ p,h1,h2,h3 { margin:0; }
 [data-theme='dark'] .goal-achievement-celebration > span:last-child { color:#c0c7b8; }
 @keyframes goal-achievement-enter { from { opacity:0; transform:translateY(6px) scale(.9); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce) { .goal-achievement-trophy { animation:none; } }
+
+/* Objectif atteint : carte verte, contraste adapté à chaque thème. */
+.goal-card.is-reached { background:#e8f5e9; border-color:#9bcba4; }
+.goal-card.is-reached .goal-card-edit { background:#d7eedb; border-color:#a4c9ac; color:#275b35; }
+.goal-card.is-reached .goal-card-edit strong,
+.goal-card.is-reached .goal-figure strong { color:#234f2e; }
+.goal-card.is-reached .goal-figure span { color:#496650; }
+.goal-card.is-reached .goal-figure + .goal-figure { border-left-color:#b6d5bc; }
+.goal-card.is-reached .goal-track { background:#cce5d1; }
+.goal-card.is-reached .goal-track > span { background:#478354; }
+.goal-card.is-reached .goal-state { color:#2c6239; }
+[data-theme='dark'] .goal-card.is-reached { background:#263e2d; border-color:#638e6d; }
+[data-theme='dark'] .goal-card.is-reached .goal-card-edit { background:#344f3c; border-color:#6a9374; color:#d4efdb; }
+[data-theme='dark'] .goal-card.is-reached .goal-card-edit strong,
+[data-theme='dark'] .goal-card.is-reached .goal-figure strong { color:#d4efdb; }
+[data-theme='dark'] .goal-card.is-reached .goal-figure span { color:#b5d0bc; }
+[data-theme='dark'] .goal-card.is-reached .goal-figure + .goal-figure { border-left-color:#52745b; }
+[data-theme='dark'] .goal-card.is-reached .goal-track { background:#3f6249; }
+[data-theme='dark'] .goal-card.is-reached .goal-track > span { background:#91c99e; }
+[data-theme='dark'] .goal-card.is-reached .goal-state { color:#b7e6c1; }

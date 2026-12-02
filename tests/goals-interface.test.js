@@ -256,3 +256,22 @@ test('Cible zéro ou effacée : retrait automatique sans message de cible manqua
   }finally{if(tree)await act(async()=>tree.unmount());}
  }
 });
+
+test('Cartes vertes : seuil atteint, dépassement, période et correction des ventes',async()=>{
+ const rows=[{service:{id:1,name:'DMAX'},configured:true,targets:{day:2,week:10,month:40}}];
+ let tree;
+ try{
+  const stats=n=>({day:{mineByService:[{serviceId:1,count:n}]},week:{mineByService:[{serviceId:1,count:4}]}});
+  const update=async(n,period='day',custom=stats(n))=>act(async()=>{const el=React.createElement(GoalCards,{rows,period,stats:custom,onEdit:()=>{}});if(tree)tree.update(el);else tree=TestRenderer.create(el);});
+  const green=()=>tree.root.findByType('article').props.className.includes('is-reached');
+  await update(1);assert.equal(green(),false);
+  await update(2);assert.equal(green(),true);
+  await update(3);assert.equal(green(),true);
+  await update(1);assert.equal(green(),false,'annulation : la carte redevient neutre');
+  await update(3,'week');assert.equal(green(),false,'la période sélectionnée détermine la réussite');
+  await update(3,'day',null);assert.equal(green(),false,'ventes indisponibles : aucune réussite inventée');
+ }finally{if(tree)await act(async()=>tree.unmount());}
+ const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+ assert.match(css,/\.goal-card\.is-reached\s*\{[^}]*background:#e8f5e9/);
+ assert.match(css,/\[data-theme='dark'\] \.goal-card\.is-reached\s*\{[^}]*background:#263e2d/);
+});

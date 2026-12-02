@@ -167,8 +167,9 @@ function GoalMetric({service,period,target,stats,configured}) {
 // Exporté pour tester indépendamment les trois périodes et les cibles absentes.
 export function GoalCards({rows,period,stats,offline,onEdit}) {
   return <div className="goals-grid">{rows.map(({service,targets,configured})=>{
+    const reached=personalGoalMetric(service.id,period,targets?.[period]??null,stats).state==='reached';
     const action=configured?`Modifier les objectifs ${service.name}`:`Définir un objectif ${service.name}`;
-    return <article className={`goal-card${configured?'':' is-unconfigured'}`} key={service.id}>
+    return <article className={`goal-card${configured?'':' is-unconfigured'}${reached?' is-reached':''}`} key={service.id}>
       <button type="button" className="goal-card-edit" aria-label={action} title={action} onClick={()=>onEdit(service.id,period)} disabled={offline}>
         <strong>{service.name}</strong>{configured?<Pencil size={15} aria-hidden="true"/>:<Plus size={15} aria-hidden="true"/>}
       </button>
