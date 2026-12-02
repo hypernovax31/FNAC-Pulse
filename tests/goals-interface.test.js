@@ -79,7 +79,7 @@ test('Formulaire : référence, aperçu des trois cibles, zéro et priorité men
   assert.match(html,/aria-label="Cible de référence"[^>]+value="12"/);
   assert.match(html,/<option value="week" selected="">Par semaine<\/option>/);
   assert.match(html,/Cible du jour/);assert.match(html,/Cible semaine/);assert.match(html,/Cible mois/);
-  assert.match(html,/objectifs à atteindre, pas les ventes déjà réalisées/);
+  assert.doesNotMatch(html,/Ces quantités sont des objectifs à atteindre/);
   assert.doesNotMatch(html,/Supprimer l’objectif de ce service/);
   assert.doesNotMatch(html,/Planning et calcul/);
   const admin=render(GoalForm,{services:props.services,goals:props.goals,workdays:props.workdays,date:props.date,onSave:()=>{},showPlanning:true});
@@ -185,14 +185,16 @@ test('Admin : cible vendeur et calculs actualisés sans augmenter le minimum',as
 });
 
 
-test('Admin simplifié : objectif en lecture seule, minimum séparé, équivalences repliées',async()=>{
+test('Admin simplifié : objectif en lecture seule, minimum séparé, équivalences toujours visibles',async()=>{
   let tree;
   try {
     await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{services:props.services,goals:{s1:{month:50,day:null,week:null,revision:'simple-revision',minimum:{period:'month',amount:20}}},workdays:props.workdays,date:props.date,admin:true,onSave:async()=>{}}));});
     assert.match(nodeText(tree.root.findByProps({'aria-label':'Objectif actuel du vendeur'})),/50 par mois/);
     assert.match(nodeText(tree.root.findByProps({className:'admin-goal-minimum-editor'})),/Objectif minimum/);
     assert.equal(tree.root.findByProps({'aria-label':'Cible de référence'}).props.value,'20');
-    assert.equal(tree.root.findByProps({className:'admin-minimum-equivalents'}).props.open,undefined);
+    assert.equal(tree.root.findByProps({className:'admin-minimum-equivalents'}).type,'section');
+    assert.equal(tree.root.findByProps({className:'admin-minimum-equivalents'}).findAllByType('summary').length,0);
+    assert.doesNotMatch(nodeText(tree.toJSON()),/Ces quantités sont des objectifs à atteindre/);
     assert.match(nodeText(tree.root.findByProps({className:'admin-minimum-equivalents'})),/Objectifs calculés par/);
     assert.doesNotMatch(nodeText(tree.toJSON()),/Voir les équivalences du minimum/);
     assert.equal(tree.root.findAllByProps({className:'goal-form-intro'}).length,0);
