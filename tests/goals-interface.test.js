@@ -126,10 +126,10 @@ test('Les sélecteurs de période restent sans bandeau de titre, dates ou descri
   } finally {if(tree)await act(async()=>tree.unmount());}
 });
 
-test('Formulaire vendeur : minimum visible, période bloquée et contrôle avant appel',async()=>{
+test('Formulaire vendeur : minimum visible, référence protégée et contrôle avant appel',async()=>{
   const goals={s1:{day:null,week:null,month:50,revision:'rev-minimum-001',minimum:{period:'month',amount:20},personal:{period:'month',amount:50}}};
   const html=render(GoalForm,{services:props.services,goals,workdays:props.workdays,date:props.date,initialServiceId:1,onSave:()=>{}});
-  assert.match(html,/Minimum administrateur : 20 par mois/);assert.match(html,/aria-label="Période de référence"[^>]*disabled/);
+  assert.match(html,/Minimum administrateur : 20 par mois/);assert.doesNotMatch(html,/aria-label="Période de référence"[^>]*disabled/);
   assert.match(html,/aria-label="Cible de référence"[^>]+min="20"/);assert.doesNotMatch(html,/Supprimer l’objectif de ce service/);
   let tree;const saves=[];
   try {
@@ -144,23 +144,24 @@ test('Formulaire vendeur : minimum visible, période bloquée et contrôle avant
   } finally {if(tree)await act(async()=>tree.unmount());}
 });
 
-test('Formulaire admin : minimum distinct de la cible personnelle et changement de période confirmé',async()=>{
+test('Formulaire admin : minimum distinct de la cible personnelle et consultation sans changement de référence',async()=>{
   const goals={s1:{day:null,week:null,month:50,revision:'rev-minimum-001',minimum:{period:'month',amount:20},personal:{period:'month',amount:50}}};
   const p={services:props.services,goals,workdays:props.workdays,date:props.date,initialServiceId:1,admin:true,showPlanning:true};
   const html=render(GoalForm,{...p,onSave:()=>{}});
   assert.match(html,/CIBLE MINIMALE/);assert.match(html,/OBJECTIF ACTUEL DU VENDEUR :/);assert.doesNotMatch(html,/Cible personnelle actuelle/);assert.match(html,/aria-label="Cible de référence"[^>]+value="20"/);
-  assert.match(html,/samedi 6 parts, lundi et vendredi 5/);assert.doesNotMatch(html,/<details[^>]*class="goal-form-details"[^>]*open/);assert.match(html,/Une cible par jour travaillé reste identique/);
+  assert.match(html,/plus de poids le samedi, puis le lundi et le vendredi/);assert.doesNotMatch(html,/<details[^>]*class="goal-form-details"[^>]*open/);assert.match(html,/Une cible journalière demande la même quantité/);
   const old=Object.getOwnPropertyDescriptor(globalThis,'window');let tree,confirmed=false;const saves=[];
   Object.defineProperty(globalThis,'window',{configurable:true,value:{confirm:()=>confirmed}});
   try {
     await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{...p,onSave:async v=>saves.push(v)}));});
     await act(async()=>tree.root.findByProps({'aria-label':'Période de référence'}).props.onChange({target:{value:'week'}}));
-    assert.equal(tree.root.findByProps({'aria-label':'Période de référence'}).props.value,'month','refuser la confirmation conserve la période');
+    assert.equal(tree.root.findByProps({'aria-label':'Période de référence'}).props.value,'week','la sélection consulte l’équivalent');
     assert.equal(saves.length,0);
     confirmed=true;await act(async()=>tree.root.findByProps({'aria-label':'Période de référence'}).props.onChange({target:{value:'week'}}));
-    assert.match(nodeText(tree.toJSON()),/Changer de période remplace la référence/);
+    assert.match(nodeText(tree.toJSON()),/Référence conservée : 20 par mois/);
+    assert.equal(tree.root.findByProps({'aria-label':'Cible de référence'}).props.readOnly,true);
     const submit=()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}});
-    await act(async()=>submit());assert.equal(saves.length,1);assert.deepEqual(saves[0].values,{day:null,week:20,month:null});
+    await act(async()=>submit());assert.equal(saves.length,0,'consulter ne sauvegarde pas une nouvelle référence');
   } finally {if(tree)await act(async()=>tree.unmount());if(old)Object.defineProperty(globalThis,'window',old);else delete globalThis.window;}
 });
 
@@ -276,4 +277,22 @@ test('Cartes vertes : seuil atteint, dépassement, période et correction des ve
  const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
  assert.match(css,/\.goal-card\.is-reached\s*\{[^}]*background:#e8f5e9/);
  assert.match(css,/\[data-theme='dark'\] \.goal-card\.is-reached\s*\{[^}]*background:#263e2d/);
+});
+
+test('Référence 10 par mois : consulter semaine et jour ne convertit jamais la référence',async()=>{
+ for(const admin of [false,true]){
+  let tree;const saves=[];
+  try{
+   await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{...props,admin,goals:{},initialPeriod:'month',onSave:async body=>{saves.push(body);return {goals:{s1:{...body.values,revision:'preserved-month-001'}}}}}));});
+   const input=()=>tree.root.findByProps({'aria-label':'Cible de référence'});
+   const choose=async value=>act(async()=>tree.root.findByProps({'aria-label':'Période de référence'}).props.onChange({target:{value}}));
+   await act(async()=>input().props.onChange({target:{value:'10'}}));
+   await choose('week');assert.equal(input().props.readOnly,true);assert.notEqual(input().props.value,'10');
+   await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));
+   assert.equal(saves.length,1);assert.deepEqual(saves[0].values,{day:null,week:null,month:10});
+   await choose('day');await choose('month');assert.equal(input().props.value,'10');assert.equal(input().props.readOnly,false);
+   await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.equal(saves.length,1);
+  }finally{if(tree)await act(async()=>tree.unmount());}
+ }
+ for(const f of ['src/Goals.jsx','src/App.jsx'])assert.doesNotMatch(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/jours fériés/i);
 });

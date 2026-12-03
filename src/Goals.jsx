@@ -22,6 +22,7 @@ function formReference(entry,admin=false,initialPeriod='month') {
 export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod,onSave,onCancel,disabled=false,showPlanning=false,admin=false,date=parisToday()}) {
   const initial=services.find(s=>String(s.id)===String(initialServiceId))?.id||services[0]?.id||'';
   const [service,setService]=useState(String(initial));
+  const [viewPeriod,setViewPeriod]=useState(null);
   const goalsRef=useRef(goals);goalsRef.current=goals;
   const current=goals?.[`s${service}`],minimum=goalMinimum(current),effective=goalReference(current);
   const sellerTargets=effective?goalTargets(current,date,workdays):null;
@@ -48,19 +49,20 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
     },
   });
   const {period:basis,amount}=editor.draft;
+  const shownPeriod=viewPeriod||basis;
+  const viewingEquivalent=shownPeriod!==basis;
   const numeric=/^\d+$/.test(amount)?Number(amount):null;
   const preview=numeric!==null&&numeric>=0&&numeric<=GOAL_LIMIT?goalTargets({[basis]:numeric},date,workdays):null;
   async function loadService(id) {
     if(!await editor.flush())return;
     const next=goalsRef.current?.[`s${id}`];
-    editor.reset(formReference(next,admin,initialPeriod),next?.revision||null);setService(String(id));
+    editor.reset(formReference(next,admin,initialPeriod),next?.revision||null);setViewPeriod(null);setService(String(id));
   }
   function changeBasis(period) {
-    // Un changement de période admin peut effacer la hausse personnelle : il
-    // reste une décision explicite, avant toute sauvegarde automatique.
-    if(admin&&minimum&&period!==minimum.period&&current?.personal&&
-      !window.confirm('Changer la période remplacera la référence et l’ajustement personnel du vendeur. Continuer ?'))return;
-    editor.change({...editor.current(),period});
+    const draft=editor.current();
+    // Une quantité saisie fixe la référence, même avant la fin de l’autosave.
+    if(draft.amount!==''&&Number(draft.amount)>0) {setViewPeriod(period);return;}
+    setViewPeriod(null);editor.change({...draft,period});
   }
   async function remove() {
     if(!admin||!service||editor.stale||editor.busy||disabled)return;
@@ -82,19 +84,19 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
       <div className="goal-preview-grid">{GOAL_PERIODS.map(period=><div key={period}><span>{PERSONAL_PERIOD_LABELS[period]}</span><strong>{sellerTargets?formatNumber(sellerTargets[period]):'—'}</strong></div>)}</div>
       <p className="goal-preview-hint">{minimum&&effective&&effective.amount>minimum.amount?'Le vendeur a choisi un objectif plus élevé.':'Actualisé automatiquement.'}</p>
     </section>}
-    {admin&&minimum&&basis!==minimum.period&&<p className="goal-minimum">Changer de période remplace la référence et son éventuel ajustement personnel.</p>}
     <section className={admin?'admin-goal-minimum-editor':undefined}>
     {admin&&<div className="admin-goal-minimum-heading"><h4>Objectif minimum</h4><p>Le vendeur peut choisir une cible supérieure, mais jamais inférieure.</p></div>}
     <div className="goal-base-fields">
-      <label><span className="form-label">{admin?'PÉRIODE':'PÉRIODE DE RÉFÉRENCE'}</span><select className="text-input" aria-label="Période de référence" value={basis} onChange={e=>changeBasis(e.target.value)} disabled={disabled||!service||(!admin&&!!minimum)}>
+      <label><span className="form-label">{admin?'PÉRIODE':'PÉRIODE DE RÉFÉRENCE'}</span><select className="text-input" aria-label="Période de référence" value={shownPeriod} onChange={e=>changeBasis(e.target.value)} disabled={disabled||!service}>
         <option value="day">Par jour travaillé</option><option value="week">Par semaine</option><option value="month">Par mois</option>
       </select></label>
-      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!admin&&minimum?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={amount} disabled={disabled||!service} onChange={e=>{const value=e.target.value;editor.change({period:editor.current().period,amount:value});}} onBlur={()=>{if(!admin&&minimum&&(editor.current().amount===''||Number(editor.current().amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}}/></label>
+      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!viewingEquivalent&&!admin&&minimum?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={viewingEquivalent?(preview?.[shownPeriod]??''):amount} readOnly={viewingEquivalent} disabled={disabled||!service} onChange={e=>{if(viewingEquivalent)return;const value=e.target.value;editor.change({period:editor.current().period,amount:value});}} onBlur={()=>{if(!viewingEquivalent&&!admin&&minimum&&(editor.current().amount===''||Number(editor.current().amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}}/></label>
     </div>
+    {numeric>0&&<p className="goal-form-hint" role="status">Référence conservée : {formatNumber(numeric)} {REFERENCE_LABELS[basis]}.{viewingEquivalent?' Équivalent calculé pour la période en cours, en lecture seule. Revenez à la période de référence pour modifier la cible.':''}</p>}
     {admin?<section className="admin-minimum-equivalents" aria-label="Objectifs calculés par"><div className="admin-equivalents-heading"><span><strong>Objectifs calculés par</strong><small>Jour · Semaine · Mois</small></span></div>{minimumPreview}</section>:minimumPreview}
     <AutoSaveStatus showRecovery={admin||!minimum} editor={editor} saved="Objectifs enregistrés automatiquement." conflict="Cet objectif a été modifié ailleurs. Votre saisie n’a pas été enregistrée."/>
     </section>
-    {showPlanning&&<details className="goal-form-details"><summary>Planning et calcul</summary><p className="goal-form-hint">Jours travaillés : {workdaysLabel(workdays)}. Modifiez ces jours dans la fiche du vendeur, onglet Vendeurs. Les cibles par semaine ou par mois sont réparties en entiers : samedi 6 parts, lundi et vendredi 5, les autres jours travaillés 4. Une cible par jour travaillé reste identique chaque jour. Les jours fériés sont inclus et certains jours peuvent recevoir 0. Changer de période remplace la référence et son éventuelle hausse personnelle.</p></details>}
+    {showPlanning&&<details className="goal-form-details"><summary>Planning et calcul</summary><p className="goal-form-hint">Jours travaillés : {workdaysLabel(workdays)}. Modifiez ces jours dans la fiche du vendeur, onglet Vendeurs. Une cible journalière demande la même quantité chaque jour travaillé. Les cibles hebdomadaires et mensuelles sont réparties en nombres entiers, avec plus de poids le samedi, puis le lundi et le vendredi. Certains jours peuvent avoir une cible de 0. Consulter une autre période ne modifie pas la référence enregistrée.</p></details>}
     {admin&&hasGoal(current)&&<button type="button" className="goal-remove" onClick={remove} disabled={editor.busy||disabled||editor.stale}>Supprimer l’objectif de ce service</button>}
     {onCancel&&<div className="goal-form-actions"><button type="button" className="outline-button" onClick={onCancel}>Fermer</button></div>}
   </form>;
@@ -130,7 +132,7 @@ export function WorkdaysForm({workdays,revision,onSave,disabled=false}) {
     <div className="workdays-actions"><span aria-live="polite">{selected.length} {selected.length>1?'jours sélectionnés':'jour sélectionné'}</span></div>
     {hint&&<p className="goal-form-hint" role="status">{hint}</p>}
     <AutoSaveStatus editor={editor} saved="Jours travaillés enregistrés automatiquement." conflict="Ces jours ont été modifiés ailleurs. Votre saisie n’a pas été enregistrée."/>
-    <p className="goal-form-hint">Jours fériés inclus. Le planning se répète chaque semaine et ne gère pas les absences ponctuelles ; toutes les ventes restent comptées.</p>
+    <p className="goal-form-hint">Le planning se répète chaque semaine et ne gère pas les absences ponctuelles ; toutes les ventes restent comptées.</p>
   </form>;
 }
 

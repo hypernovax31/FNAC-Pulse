@@ -17,7 +17,7 @@ function datesInMonth(key) {
 }
 // Ne renvoie que des totaux par service et par périmètre, jamais les objectifs
 // ou les jours individuels. Les mois sont répartis selon le nombre de vendeurs
-// habituellement présents chaque jour, pondérés selon le jour de semaine ; les jours fériés restent inclus.
+// habituellement présents chaque jour, pondérés selon le jour de semaine.
 export function summaryGoals(sellers,services,departments,isoDate) {
   const today=dateAt(isoDate),start=addDays(today,-((today.getUTCDay()+6)%7));
   const week=Array.from({length:7},(_,i)=>addDays(start,i));

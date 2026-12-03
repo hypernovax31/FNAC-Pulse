@@ -425,7 +425,7 @@ function Summary({stats,hasSession,storeId,departments,goals,goalsLoading,goalsE
         </div>;
       }) : <div className="summary-empty"><span className="summary-empty-icon"><ChartNoAxesCombined size={20}/></span><div><strong>Les chiffres arrivent bientôt.</strong><p>Choisissez votre magasin pour consulter son récapitulatif.</p></div></div>}</div>
     </div>
-    {hasSession&&<div className="summary-caption"><span>{!goals?(goalsLoading?'Chargement des objectifs…':'Objectifs indisponibles.'):'Ventes / objectif · Les objectifs mensuels sont répartis selon les jours travaillés ; les jours fériés sont inclus. Les objectifs non renseignés ne sont pas inclus.'}</span>{goalsError&&<span className="summary-warning" role="alert">{goals?'Dernières cibles disponibles · ':''}{goalsError} <button type="button" onClick={retried.retry}>Réessayer</button></span>}</div>}
+    {hasSession&&<div className="summary-caption"><span>{!goals?(goalsLoading?'Chargement des objectifs…':'Objectifs indisponibles.'):'Ventes / objectif · Les objectifs mensuels sont répartis selon les jours travaillés. Les objectifs non renseignés ne sont pas inclus.'}</span>{goalsError&&<span className="summary-warning" role="alert">{goals?'Dernières cibles disponibles · ':''}{goalsError} <button type="button" onClick={retried.retry}>Réessayer</button></span>}</div>}
   </section>;
 }
 function MobileNav({onNavigate,active}) {

@@ -111,7 +111,7 @@ export function monthlyGoalTotal(entry,isoDate,days=DEFAULT_WORKDAYS) {
 
 // Les semaines vont du lundi au dimanche ; une semaine à cheval sur deux mois
 // additionne les quotas des deux mois. Les jours habituels sont propres au
-// vendeur, dimanche compris si sélectionné ; les jours fériés restent inclus.
+// vendeur, dimanche compris si sélectionné.
 export function goalTargets(entry,isoDate,days=DEFAULT_WORKDAYS) {
   const reference=goalReference(entry),date=parseDate(isoDate),workdays=normalizeWorkdays(days);
   if(!reference||!date)return null;
