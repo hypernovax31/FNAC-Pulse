@@ -552,12 +552,12 @@ test('SQLite : migration sans minimum rétroactif, plancher serveur et changemen
     const admin=(values,revision)=>request('/api/admin/goals','POST',{...body,values,revision},token);
     let result=await personal(month(25),entry.revision);assert.equal(result.status,200);entry=result.value.goals[`s${service}`];assert.equal(entry.minimum,undefined);
     result=await admin(month(20),entry.revision);assert.equal(result.status,200);entry=result.value.goals[`s${service}`];assert.equal(entry.month,25);assert.equal(entry.minimum.amount,20);
-    assert.equal((await personal(month(19),entry.revision)).status,403);assert.equal((await personal(week(999),entry.revision)).status,403);
+    assert.equal((await personal(month(19),entry.revision)).status,403);assert.equal((await personal(week(1),entry.revision)).status,403);
     result=await personal(month(50),entry.revision);entry=result.value.goals[`s${service}`];assert.equal(entry.month,50);
     result=await admin(month(60),entry.revision);entry=result.value.goals[`s${service}`];assert.equal(entry.month,60);
     result=await admin(month(20),entry.revision);entry=result.value.goals[`s${service}`];assert.equal(entry.month,50);
     result=await admin(week(8),entry.revision);entry=result.value.goals[`s${service}`];assert.equal(entry.minimum.period,'week');
-    assert.equal((await personal(month(9999),entry.revision)).status,403);
+    assert.equal((await personal(month(1),entry.revision)).status,403);
     assert.equal((await personal(week(8),entry.revision)).status,200);
   } finally {db?.close();await stop(server);fs.rmSync(folder,{recursive:true,force:true});}
 });

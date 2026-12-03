@@ -2509,7 +2509,7 @@ test('Minimum cloud : anciens objectifs libres, contrainte serveur, réglages co
   let result=await personal(month(25),legacy.revision);assert.equal(result.status,200);assert.equal(result.body.goals.s1.minimum,undefined);
   result=await admin(month(20),result.body.goals.s1.revision);assert.equal(result.status,200);
   let entry=result.body.goals.s1;assert.deepEqual(entry.minimum,{period:'month',amount:20});assert.equal(entry.month,25);
-  for(const values of [month(19),week(9999),empty,{day:9999,week:9999,month:0}]) {
+  for(const values of [month(19),week(1),empty]) {
     const denied=await personal(values,entry.revision);assert.equal(denied.status,403);assert.match(denied.body.error,/minimum/);
   }
   assert.deepEqual((await get()).s1,entry); // aucun client ancien ou malveillant ne peut contourner le plancher
@@ -2524,9 +2524,14 @@ test('Minimum cloud : anciens objectifs libres, contrainte serveur, réglages co
   assert.equal(entry.minimum.amount,70);assert(entry.month>=70);
   assert.equal((await personal(month(0),entry.revision)).status,403);
   result=await admin(week(8),entry.revision);entry=result.body.goals.s1;assert.deepEqual(entry.minimum,{period:'week',amount:8});
-  assert.equal((await personal(month(9999),entry.revision)).status,403);
+  assert.equal((await personal(month(1),entry.revision)).status,403);
   result=await admin(empty,entry.revision);entry=result.body.goals.s1;assert.equal(entry.minimum,undefined);
   assert.equal((await personal(month(1),entry.revision)).status,200);
+  let cross=(await get()).s1;
+  result=await admin(month(10),cross.revision);assert.equal(result.status,200);cross=result.body.goals.s1;
+  result=await personal(week(5),cross.revision);assert.equal(result.status,200);cross=result.body.goals.s1;
+  assert.equal(cross.week,5);assert.equal(cross.month,null);assert.deepEqual(cross.minimum,{period:'month',amount:10});
+  assert.equal((await personal(week(1),cross.revision)).status,403,'le contrôle serveur utilise la période du minimum');
   assert.deepEqual((await get()).s2,other);assert.deepEqual((await db.get(`pulseAccess/${uid}`)).data,access);
   assert.deepEqual((await db.get(`pulseGoals/${uid}`)).data.workdays,[1,2,3,4,5,6]);
 });

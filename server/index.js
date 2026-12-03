@@ -332,7 +332,7 @@ function saveLocalGoals(req,res) {
   const result=db.transaction(()=>{
     const old=localGoalRow(db.prepare('SELECT day,week,month,revision,minimum,personal FROM seller_goals WHERE store_id=? AND seller_id=? AND service_id=?').get(storeId,Number(sellerId),Number(serviceId)));
     if((old?.revision||null)!==revision)return {error:'Cet objectif a changé. Rechargez ses valeurs avant de le modifier.',status:409};
-    let entry;try{entry=updateGoalEntry(old,values,{admin:req.path.startsWith('/api/admin/')});}
+    let entry;try{entry=updateGoalEntry(old,values,{admin:req.path.startsWith('/api/admin/'),date:parisToday(),workdays:localGoals(storeId,sellerId).workdays});}
     catch(error){return {error:error.message,status:403};}
     const next=crypto.randomUUID();
     db.prepare(`INSERT INTO seller_goals(store_id,seller_id,service_id,day,week,month,revision,minimum,personal) VALUES (?,?,?,?,?,?,?,?,?)

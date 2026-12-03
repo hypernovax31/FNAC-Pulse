@@ -4,7 +4,7 @@ import { AutoSaveStatus, useAutomaticSave } from './AutoSave';
 import { ArrowRight, Check, Pencil, Plus, Target } from 'lucide-react';
 import { GOAL_LABELS, GOAL_LIMIT, GOAL_PERIODS, WORKDAY_NAMES, WORKDAY_ORDER, goalReference, goalTargets, hasGoal, parseGoalInputs, normalizeWorkdays, validWorkdays, workdaysLabel } from './goals.js';
 import { validGoalDate, personalGoalCards, personalGoalMetric } from './goal-display.js';
-import { goalMinimum } from './goal-policy.js';
+import { goalMinimum, meetsGoalMinimum } from './goal-policy.js';
 import { parisToday } from './cloud-stats.js';
 
 const PERSONAL_PERIOD_LABELS = {day:'Aujourd’hui',week:'Semaine',month:'Mois'};
@@ -36,7 +36,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
     validate:value=>{
       if(value.remove)return '';
       try{parseGoalInputs(referenceInputs(value.period,value.amount));}catch(e){return e.message;}
-      if(!admin&&minimum&&(value.period!==minimum.period||Number(value.amount)<minimum.amount))return 'Respectez le minimum et la période fixés par l’administrateur.';
+      if(!admin&&minimum&&!meetsGoalMinimum(parseGoalInputs(referenceInputs(value.period,value.amount)),minimum,date,workdays))return 'Respectez le minimum fixé par l’administrateur.';
       return '';
     },
     onSave:async(value,revision)=>{
@@ -79,7 +79,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
     </select></label>
     {!admin&&<p className="goal-form-intro">Choisissez une cible de référence. Les cibles du jour, de la semaine et du mois sont calculées selon les jours travaillés.</p>}
     {!admin&&minimum&&<p className="goal-minimum"><strong>Minimum administrateur : {formatNumber(minimum.amount)} {REFERENCE_LABELS[minimum.period]}.</strong> Vous pouvez augmenter votre cible ou la redescendre jusqu’à ce minimum.</p>}
-    {admin&&minimum&&effective&&effective.period===minimum.period&&effective.amount>minimum.amount&&<section className="goal-preview admin-seller-target" aria-label="Objectif actuel du vendeur" aria-live="polite">
+    {admin&&minimum&&effective&&(effective.period===minimum.period?effective.amount>minimum.amount:(sellerTargets?.[minimum.period]??0)>minimum.amount)&&<section className="goal-preview admin-seller-target" aria-label="Objectif actuel du vendeur" aria-live="polite">
       <p className="admin-target-title"><span className="form-label">OBJECTIF ACTUEL DU VENDEUR :</span> <strong>{effective?`${formatNumber(effective.amount)} ${REFERENCE_LABELS[effective.period]}`:'Aucun objectif défini'}</strong></p>
       <div className="goal-preview-grid">{GOAL_PERIODS.map(period=><div key={period}><span>{PERSONAL_PERIOD_LABELS[period]}</span><strong>{sellerTargets?formatNumber(sellerTargets[period]):'—'}</strong></div>)}</div>
       <p className="goal-preview-hint">{minimum&&effective&&effective.amount>minimum.amount?'Le vendeur a choisi un objectif plus élevé.':'Actualisé automatiquement.'}</p>
@@ -90,13 +90,13 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
       <label><span className="form-label">{admin?'PÉRIODE':'PÉRIODE DE RÉFÉRENCE'}</span><select className="text-input" aria-label="Période de référence" value={shownPeriod} onChange={e=>changeBasis(e.target.value)} disabled={disabled||!service}>
         <option value="day">Par jour travaillé</option><option value="week">Par semaine</option><option value="month">Par mois</option>
       </select></label>
-      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!viewingEquivalent&&!admin&&minimum?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={viewingEquivalent?(preview?.[shownPeriod]??''):amount} readOnly={viewingEquivalent} disabled={disabled||!service} onChange={e=>{if(viewingEquivalent)return;const value=e.target.value;editor.change({period:editor.current().period,amount:value});}} onBlur={()=>{if(!viewingEquivalent&&!admin&&minimum&&(editor.current().amount===''||Number(editor.current().amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}}/></label>
+      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!admin&&minimum&&shownPeriod===minimum.period?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={viewingEquivalent?(preview?.[shownPeriod]??''):amount} disabled={disabled||!service} onChange={e=>{const value=e.target.value;const period=shownPeriod;setViewPeriod(null);editor.change({period,amount:value});}} onBlur={()=>{const draft=editor.current();if(!admin&&minimum&&draft.period===minimum.period&&(draft.amount===''||Number(draft.amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}}/></label>
     </div>
-    {numeric>0&&<p className="goal-form-hint" role="status">Référence conservée : {formatNumber(numeric)} {REFERENCE_LABELS[basis]}.{viewingEquivalent?' Équivalent calculé pour la période en cours, en lecture seule. Revenez à la période de référence pour modifier la cible.':''}</p>}
+    {numeric>0&&<p className="goal-form-hint" role="status">Référence conservée : {formatNumber(numeric)} {REFERENCE_LABELS[basis]}.{viewingEquivalent?' Modifiez cet équivalent pour en faire la nouvelle référence et recalculer les autres périodes.':''}</p>}
     {admin?<section className="admin-minimum-equivalents" aria-label="Objectifs calculés par"><div className="admin-equivalents-heading"><span><strong>Objectifs calculés par</strong><small>Jour · Semaine · Mois</small></span></div>{minimumPreview}</section>:minimumPreview}
     <AutoSaveStatus showRecovery={admin||!minimum} editor={editor} saved="Objectifs enregistrés automatiquement." conflict="Cet objectif a été modifié ailleurs. Votre saisie n’a pas été enregistrée."/>
     </section>
-    {showPlanning&&<details className="goal-form-details"><summary>Planning et calcul</summary><p className="goal-form-hint">Jours travaillés : {workdaysLabel(workdays)}. Modifiez ces jours dans la fiche du vendeur, onglet Vendeurs. Une cible journalière demande la même quantité chaque jour travaillé. Les cibles hebdomadaires et mensuelles sont réparties en nombres entiers, avec plus de poids le samedi, puis le lundi et le vendredi. Certains jours peuvent avoir une cible de 0. Consulter une autre période ne modifie pas la référence enregistrée.</p></details>}
+    {showPlanning&&<details className="goal-form-details"><summary>Planning et calcul</summary><p className="goal-form-hint">Jours travaillés : {workdaysLabel(workdays)}. Modifiez ces jours dans la fiche du vendeur, onglet Vendeurs. Une cible journalière demande la même quantité chaque jour travaillé. Les cibles hebdomadaires et mensuelles sont réparties en nombres entiers, avec plus de poids le samedi, puis le lundi et le vendredi. Certains jours peuvent avoir une cible de 0. Consulter une autre période ne modifie pas la référence. Modifier son nombre en fait la nouvelle référence et recalcule les autres cibles.</p></details>}
     {admin&&hasGoal(current)&&<button type="button" className="goal-remove" onClick={remove} disabled={editor.busy||disabled||editor.stale}>Supprimer l’objectif de ce service</button>}
     {onCancel&&<div className="goal-form-actions"><button type="button" className="outline-button" onClick={onCancel}>Fermer</button></div>}
   </form>;

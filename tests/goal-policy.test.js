@@ -18,7 +18,7 @@ test('Minimum futur : hausse, retour jusqu’au seuil et période verrouillée',
   let entry=updateGoalEntry(null,month(20),{admin:true});
   assert.deepEqual(entry,{...month(20),minimum:{period:'month',amount:20}});
   for(const invalid of [month(19),week(200),empty,{day:9999,week:9999,month:0}])
-    assert.throws(()=>updateGoalEntry(entry,invalid),/minimum et la période/);
+    assert.throws(()=>updateGoalEntry(entry,invalid),/minimum/);
   entry=updateGoalEntry(entry,month(50));
   assert.deepEqual(entry,{...month(50),minimum:{period:'month',amount:20},personal:{period:'month',amount:50}});
   entry=updateGoalEntry(entry,month(20));assert.equal(entry.month,20);assert.equal(entry.minimum.amount,20);
@@ -54,4 +54,15 @@ test('Zéro : retire entièrement la référence, le minimum et la hausse sans t
  assert.equal(goalMinimum({minimum:{period:'month',amount:0}}),null);
  assert.deepEqual(updateGoalEntry({month:0,minimum:{period:'month',amount:0}},empty),empty);
  assert.throws(()=>updateGoalEntry(previous,month(0)),/minimum/,'un vendeur ne peut pas supprimer une contrainte administrateur');
+});
+
+test('Équivalents modifiés : nouvelle référence et contrôle du minimum dans son unité',()=>{
+ const previous={...month(10),minimum:{period:'month',amount:10}};
+ const options={date:'2026-10-29',workdays:[1,2,3,4,5]};
+ const result=updateGoalEntry(previous,week(5),options);
+ assert.deepEqual(result.minimum,{period:'month',amount:10});assert.deepEqual(result.personal,{period:'week',amount:5});
+ assert.equal(result.week,5);assert.equal(result.month,null);
+ assert.throws(()=>updateGoalEntry(previous,week(1),options),/minimum/);
+ assert.throws(()=>updateGoalEntry(previous,empty,options),/minimum/);
+ assert.deepEqual(updateGoalEntry(previous,week(5),{...options,admin:true}),{...week(5),minimum:{period:'week',amount:5}});
 });

@@ -300,9 +300,9 @@ function WelcomePanel({data,onSubmit,deviceProfile,startupLocation,onForgetProfi
 }
 // L'ordre des ancres suit l'affichage mobile de la page principale : les
 // blocs s'y empilent via les règles « order » de styles.css — Aujourd'hui,
-// Ajouter un service, Mes objectifs, Top de l'équipe puis Le récap'. La barre
+// Ajouter un service, Mes objectifs, Le récap' puis Top de l'équipe. La barre
 // mobile et la colonne latérale partagent cette liste.
-const NAV_ITEMS=[['today',CalendarDays,'Aujourd’hui'],['services',Zap,'Services'],['objectifs',Target,'Objectifs'],['ranking',Trophy,'Classement'],['summary',ChartNoAxesCombined,'Bilan']];
+const NAV_ITEMS=[['today',CalendarDays,'Aujourd’hui'],['services',Zap,'Services'],['objectifs',Target,'Objectifs'],['summary',ChartNoAxesCombined,'Bilan'],['ranking',Trophy,'Classement']];
 function Sidebar({onNavigate,onAdmin,onSession,onInstall,showInstall,activeNav}) {
   return <aside className="sidebar">
     <div className="sidebar-brand"><Brand/></div>
@@ -1220,7 +1220,8 @@ function AppContent() {
         <div className="dashboard-grid"><div className="main-column"><section className="panel services-panel" id="services"><div className="panel-heading"><div><div className="section-kicker"><span className="kicker-line"/> VENTES QUOTIDIENNES</div><h2>Ajouter un service</h2><p>Touchez un service pour ajouter une vente.</p></div><span className="service-count">{data.services.length} SERVICES</span></div><div className="services-grid">{data.services.map((s,i)=><ServiceCard key={s.id} service={s} index={i} confirmation={saleConfirmations[`${owner}:${s.id}`]||0} count={counts[s.id]||0} session={session} pending={pending[`${owner}:${s.id}`]} uncertain={currentRetries.some(item=>item.serviceId===Number(s.id))&&!pending[`${owner}:${s.id}`]} provisional={provisional.filter(item=>Number(item.sale.serviceId)===Number(s.id)).length} onAdd={addSale} onRemove={removeSale}/>)}</div><div className="service-hint"><Info size={14}/><span>Une erreur ? Utilisez le bouton <strong>−</strong> pour retirer votre dernière vente du service.</span></div></section>
           {session&&<GoalsPanel services={data.services} goals={currentGoals} workdays={goalState.workdays} stats={stats} date={data.today} feedbackScope={owner} loading={goalState.loading} error={goalState.error} offline={connection==='offline'} onEdit={(serviceId,period)=>setGoalModal({serviceId,period})} onRetry={loadGoals}/>}
           <Summary stats={stats} hasSession={!!session} storeId={session?.storeId} departments={departments} goals={currentSummary} goalsLoading={summaryState.key===summaryKey&&summaryState.loading} goalsError={summaryState.key===summaryKey?summaryState.error:''} onRetry={loadSummaryGoals}/>
-        </div><div className="right-column"><Ranking leaders={stats?.leaderboard} hasSession={!!session}/><ActivityCard activity={stats?.activity} hasSession={!!session}/></div></div>
+          <Ranking leaders={stats?.leaderboard} hasSession={!!session}/>
+        </div><div className="right-column"><ActivityCard activity={stats?.activity} hasSession={!!session}/></div></div>
         <footer className="page-footer"><span>La vente, c’est notre rayon. Les services aussi. 😉</span></footer>
       </main>
     </div>

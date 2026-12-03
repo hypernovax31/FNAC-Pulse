@@ -592,7 +592,7 @@ p,h1,h2,h3 { margin:0; }
   .dashboard-grid { display:flex; flex-direction:column; gap:13px; margin-top:13px; }
   .main-column,.right-column { display:contents; }
   .services-panel { order:0; width:100%; padding:18px; }
-  .ranking-panel { order:1; width:100%; }
+  .ranking-panel { order:5; width:100%; }
   .activity-panel { order:2; width:100%; }
   .summary-panel { order:4; width:100%; padding:18px; }
   .ranking-empty { min-height:140px; }

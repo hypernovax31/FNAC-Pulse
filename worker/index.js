@@ -1075,7 +1075,7 @@ export function createWorker(deps={}) {
       if(!admin&&(!statusDoc?.data?.active||statusDoc.data.version!==sellerVersion))fail(403,'Profil désactivé ou code PIN modifié. Reconnectez-vous.');
       const previous=goalDoc?.data?.goals?.[key];
       if((previous?.revision||null)!==expected)fail(409,'Cet objectif a changé. Rechargez ses valeurs avant de le modifier.');
-      let updated;try{updated=updateGoalEntry(previous,values,{admin});}
+      let updated;try{updated=updateGoalEntry(previous,values,{admin,date:today(),workdays:goalDoc?.data?.workdays});}
       catch(error){fail(403,error.message);}
       const entry={...updated,revision:crypto.randomUUID()};
       // Préserver le planning personnel et les autres champs lors d'une cible.

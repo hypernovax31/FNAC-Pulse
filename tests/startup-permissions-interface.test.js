@@ -741,7 +741,7 @@ test('Navigation mobile : l’ordre des boutons suit l’ordre des blocs affich�
     const blocks=tree.root.findAllByType('section').map(node=>node.props.id).filter(id=>['today','services','objectifs','summary','ranking'].includes(id));
     assert.deepEqual(blocks,['today','services','summary','ranking'],'tous les blocs visibles sans session sont ancrés');
     const labels=tree.root.findByProps({className:'mobile-nav'}).findAllByType('button').map(item=>text(item));
-    assert.deepEqual(labels,['Aujourd’hui','Services','Objectifs','Classement','Bilan'],'barre mobile alignée sur l’ordre visuel des blocs');
+    assert.deepEqual(labels,['Aujourd’hui','Services','Objectifs','Bilan','Classement'],'barre mobile alignée sur l’ordre visuel des blocs');
     const navOrder=labels.map(label=>({'Aujourd’hui':'today',Services:'services',Objectifs:'objectifs',Classement:'ranking',Bilan:'summary'})[label]);
     for(const id of navOrder)assert(id==='objectifs'||blocks.includes(id),'chaque bouton pointe vers un bloc affiché (objectifs exigent une session)');
   } finally {await finish(tree,e);}

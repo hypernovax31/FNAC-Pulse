@@ -136,7 +136,7 @@ test('Formulaire vendeur : minimum visible, référence protégée et contrôle 
     await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{services:props.services,goals,workdays:props.workdays,date:props.date,initialServiceId:1,onSave:async v=>saves.push(v)}));});
     const input=()=>tree.root.findByProps({'aria-label':'Cible de référence'}),submit=()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}});
     await act(async()=>input().props.onChange({target:{value:'19'}}));await act(async()=>submit());
-    assert.match(nodeText(tree.toJSON()),/Respectez le minimum et la période/);assert.equal(saves.length,0);
+    assert.match(nodeText(tree.toJSON()),/Respectez le minimum/);assert.equal(saves.length,0);
     assert.doesNotMatch(nodeText(tree.toJSON()),/Réessayer|Annuler la saisie non enregistrée/);
     await act(async()=>input().props.onBlur());assert.equal(input().props.value,'20');
     await act(async()=>input().props.onChange({target:{value:'20'}}));await act(async()=>submit());
@@ -159,7 +159,7 @@ test('Formulaire admin : minimum distinct de la cible personnelle et consultatio
     assert.equal(saves.length,0);
     confirmed=true;await act(async()=>tree.root.findByProps({'aria-label':'Période de référence'}).props.onChange({target:{value:'week'}}));
     assert.match(nodeText(tree.toJSON()),/Référence conservée : 20 par mois/);
-    assert.equal(tree.root.findByProps({'aria-label':'Cible de référence'}).props.readOnly,true);
+    assert.equal(tree.root.findByProps({'aria-label':'Cible de référence'}).props.readOnly,undefined);
     const submit=()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}});
     await act(async()=>submit());assert.equal(saves.length,0,'consulter ne sauvegarde pas une nouvelle référence');
   } finally {if(tree)await act(async()=>tree.unmount());if(old)Object.defineProperty(globalThis,'window',old);else delete globalThis.window;}
@@ -287,12 +287,29 @@ test('Référence 10 par mois : consulter semaine et jour ne convertit jamais la
    const input=()=>tree.root.findByProps({'aria-label':'Cible de référence'});
    const choose=async value=>act(async()=>tree.root.findByProps({'aria-label':'Période de référence'}).props.onChange({target:{value}}));
    await act(async()=>input().props.onChange({target:{value:'10'}}));
-   await choose('week');assert.equal(input().props.readOnly,true);assert.notEqual(input().props.value,'10');
+   await choose('week');assert.equal(input().props.readOnly,undefined);assert.notEqual(input().props.value,'10');
    await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));
    assert.equal(saves.length,1);assert.deepEqual(saves[0].values,{day:null,week:null,month:10});
-   await choose('day');await choose('month');assert.equal(input().props.value,'10');assert.equal(input().props.readOnly,false);
+   await choose('day');await choose('month');assert.equal(input().props.value,'10');assert.equal(input().props.readOnly,undefined);
    await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.equal(saves.length,1);
   }finally{if(tree)await act(async()=>tree.unmount());}
  }
  for(const f of ['src/Goals.jsx','src/App.jsx'])assert.doesNotMatch(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/jours fériés/i);
+});
+
+test('Modifier un équivalent semaine crée la nouvelle référence sans écriture lors de la sélection',async()=>{
+ for(const admin of [false,true]) {
+  let tree;const saves=[];
+  try {
+   const goals={s1:{day:null,week:null,month:10,revision:'equivalent-edit-001',minimum:{period:'month',amount:10}}};
+   await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{...props,admin,goals,onSave:async body=>{saves.push(body);return {goals:{s1:{...body.values,revision:'equivalent-edit-002'}}}}}));});
+   const input=()=>tree.root.findByProps({'aria-label':'Cible de référence'});
+   await act(async()=>tree.root.findByProps({'aria-label':'Période de référence'}).props.onChange({target:{value:'week'}}));
+   assert.equal(saves.length,0);assert.notEqual(input().props.value,'10');assert(!input().props.readOnly);
+   await act(async()=>input().props.onChange({target:{value:'5'}}));
+   await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));
+   assert.equal(saves.length,1);assert.deepEqual(saves[0].values,{day:null,week:5,month:null});
+   assert.match(nodeText(tree.toJSON()),/Référence conservée : 5 par semaine/);
+  }finally{if(tree)await act(async()=>tree.unmount());}
+ }
 });
