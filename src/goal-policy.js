@@ -9,14 +9,25 @@ export function goalMinimum(entry) {
   return validReference(value)&&value.amount>0?{period:value.period,amount:value.amount}:null;
 }
 
-// Compare dans la période du minimum, sans comparer directement deux unités.
+// Aucune des trois cibles calculées ne peut passer sous celle du minimum.
 export function meetsGoalMinimum(values,minimum,date,workdays) {
   const ref=goalReference(values);
   if(!ref)return false;
   if(ref.period===minimum.period)return ref.amount>=minimum.amount;
   if(!date)return false;
-  const equivalent=goalTargets(values,date,workdays)?.[minimum.period];
-  return Number.isInteger(equivalent)&&equivalent>=minimum.amount;
+  const targets=goalTargets(values,date,workdays);
+  const floor=goalTargets({[minimum.period]:minimum.amount},date,workdays);
+  return !!targets&&!!floor&&targets[minimum.period]>=minimum.amount&&GOAL_PERIODS.every(p=>targets[p]>=floor[p]);
+}
+
+export function minimumGoalAmount(period,minimum,date,workdays) {
+  if(!minimum)return 0;
+  if(period===minimum.period)return minimum.amount;
+  const allowed=amount=>meetsGoalMinimum({[period]:amount},minimum,date,workdays);
+  if(!allowed(GOAL_LIMIT))return null;
+  let low=1,high=GOAL_LIMIT;
+  while(low<high){const mid=Math.floor((low+high)/2);if(allowed(mid))high=mid;else low=mid+1;}
+  return low;
 }
 
 // Fonction commune au Worker et au serveur de développement. Les entrées

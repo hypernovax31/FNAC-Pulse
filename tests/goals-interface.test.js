@@ -327,3 +327,20 @@ test('Cibles calculées éditables : modifier une case recalcule et enregistre s
   }finally{if(tree)await act(async()=>tree.unmount());}
  }
 });
+
+test('Vendeur : trois champs avec minimum, refus avant sauvegarde et correction au blur',async()=>{
+ for(const label of ['Cible du jour','Cible semaine','Cible mois']) {
+  let tree;const saves=[];
+  try {
+   await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{...props,goals:{s1:{day:null,week:null,month:20,revision:'all-minimum-001',minimum:{period:'month',amount:20}}},onSave:async body=>{saves.push(body);return {goals:{s1:{...body.values,revision:'all-minimum-002'}}}}}));});
+   const field=()=>tree.root.findByProps({'aria-label':label});
+   const floor=field().props.min;assert(floor>0);
+   await act(async()=>field().props.onChange({target:{value:String(floor-1)}}));
+   await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));
+   assert.equal(saves.length,0);assert.match(nodeText(tree.toJSON()),/Respectez le minimum/);
+   await act(async()=>field().props.onBlur());assert.equal(field().props.value,String(floor));
+  }finally{if(tree)await act(async()=>tree.unmount());}
+ }
+ const html=render(GoalForm,{...props,admin:true,goals:{s1:{month:20,minimum:{period:'month',amount:20}}},onSave:()=>{}});
+ assert.match(html,/aria-label="Cible semaine"[^>]*min="0"/);
+});

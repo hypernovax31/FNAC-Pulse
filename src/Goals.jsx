@@ -4,7 +4,7 @@ import { AutoSaveStatus, useAutomaticSave } from './AutoSave';
 import { ArrowRight, Check, Pencil, Plus, Target } from 'lucide-react';
 import { GOAL_LABELS, GOAL_LIMIT, GOAL_PERIODS, WORKDAY_NAMES, WORKDAY_ORDER, goalReference, goalTargets, hasGoal, parseGoalInputs, normalizeWorkdays, validWorkdays, workdaysLabel } from './goals.js';
 import { validGoalDate, personalGoalCards, personalGoalMetric } from './goal-display.js';
-import { goalMinimum, meetsGoalMinimum } from './goal-policy.js';
+import { goalMinimum, meetsGoalMinimum, minimumGoalAmount } from './goal-policy.js';
 import { parisToday } from './cloud-stats.js';
 
 const PERSONAL_PERIOD_LABELS = {day:'Aujourd’hui',week:'Semaine',month:'Mois'};
@@ -53,6 +53,17 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
   const viewingEquivalent=shownPeriod!==basis;
   const numeric=/^\d+$/.test(amount)?Number(amount):null;
   const preview=numeric!==null&&numeric>=0&&numeric<=GOAL_LIMIT?goalTargets({[basis]:numeric},date,workdays):null;
+  const floors=Object.fromEntries(GOAL_PERIODS.map(period=>[period,admin?0:minimumGoalAmount(period,minimum,date,workdays)]));
+  function enforceMinimum() {
+    if(admin||!minimum)return;
+    const draft=editor.current();
+    let values;try{values=parseGoalInputs(referenceInputs(draft.period,draft.amount));}catch{return;}
+    if(!meetsGoalMinimum(values,minimum,date,workdays)) {
+      const floor=floors[draft.period];
+      setViewPeriod(null);
+      editor.change(floor===null?{period:minimum.period,amount:String(minimum.amount)}:{period:draft.period,amount:String(floor)});
+    }
+  }
   async function loadService(id) {
     if(!await editor.flush())return;
     const next=goalsRef.current?.[`s${id}`];
@@ -72,7 +83,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
     editor.change({period:basis,amount:'',remove:true});
     await editor.flush();
   }
-  const minimumPreview=<div className="goal-preview" aria-live="polite"><span className="form-label">{admin?'CIBLES CALCULÉES POUR CE MINIMUM':'CIBLES CALCULÉES POUR LA PÉRIODE EN COURS'}</span><div className="goal-preview-grid">{GOAL_PERIODS.map(period=><div key={period}><span>{PREVIEW_LABELS[period]}</span><input className="text-input goal-equivalent-input" aria-label={PREVIEW_LABELS[period]} type="number" inputMode="numeric" min={0} max={GOAL_LIMIT} step="1" placeholder="—" value={period===basis?amount:(preview?.[period]??'')} disabled={disabled||!service} onChange={e=>{setViewPeriod(null);editor.change({period,amount:e.target.value});}}/></div>)}</div></div>;
+  const minimumPreview=<div className="goal-preview" aria-live="polite"><span className="form-label">{admin?'CIBLES CALCULÉES POUR CE MINIMUM':'CIBLES CALCULÉES POUR LA PÉRIODE EN COURS'}</span><div className="goal-preview-grid">{GOAL_PERIODS.map(period=><div key={period}><span>{PREVIEW_LABELS[period]}</span><input className="text-input goal-equivalent-input" aria-label={PREVIEW_LABELS[period]} type="number" inputMode="numeric" min={floors[period]??0} max={GOAL_LIMIT} step="1" placeholder="—" value={period===basis?amount:(preview?.[period]??'')} disabled={disabled||!service||floors[period]===null} onBlur={enforceMinimum} onChange={e=>{setViewPeriod(null);editor.change({period,amount:e.target.value});}}/></div>)}</div></div>;
   return <form className={`goal-form${admin?' admin-goal-form':''}`}  onSubmit={event=>{event.preventDefault();void editor.flush();}}>
     <label><span className="form-label">SERVICE</span><select className="text-input" aria-label="Service pour les objectifs" value={service} onChange={e=>{const id=e.target.value;void loadService(id);}} disabled={disabled||!services.length}>
       {!services.length&&<option value="">Aucun service disponible</option>}{services.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
@@ -90,7 +101,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
       <label><span className="form-label">{admin?'PÉRIODE':'PÉRIODE DE RÉFÉRENCE'}</span><select className="text-input" aria-label="Période de référence" value={shownPeriod} onChange={e=>changeBasis(e.target.value)} disabled={disabled||!service}>
         <option value="day">Par jour travaillé</option><option value="week">Par semaine</option><option value="month">Par mois</option>
       </select></label>
-      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={!admin&&minimum&&shownPeriod===minimum.period?minimum.amount:0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={viewingEquivalent?(preview?.[shownPeriod]??''):amount} disabled={disabled||!service} onChange={e=>{const value=e.target.value;const period=shownPeriod;setViewPeriod(null);editor.change({period,amount:value});}} onBlur={()=>{const draft=editor.current();if(!admin&&minimum&&draft.period===minimum.period&&(draft.amount===''||Number(draft.amount)<minimum.amount))editor.change({period:minimum.period,amount:String(minimum.amount)});}}/></label>
+      <label><span className="form-label">{admin?'CIBLE MINIMALE':'CIBLE'}</span><input className="text-input" aria-label="Cible de référence" inputMode="numeric" type="number" min={floors[shownPeriod]??0} max={GOAL_LIMIT} step="1" placeholder="Ex. 10" value={viewingEquivalent?(preview?.[shownPeriod]??''):amount} disabled={disabled||!service} onChange={e=>{const value=e.target.value;const period=shownPeriod;setViewPeriod(null);editor.change({period,amount:value});}} onBlur={enforceMinimum}/></label>
     </div>
     {numeric>0&&<p className="goal-form-hint" role="status">Référence conservée : {formatNumber(numeric)} {REFERENCE_LABELS[basis]}.{viewingEquivalent?' Modifiez cet équivalent pour en faire la nouvelle référence et recalculer les autres périodes.':''}</p>}
     {admin?<section className="admin-minimum-equivalents" aria-label="Objectifs calculés par"><div className="admin-equivalents-heading"><span><strong>Objectifs calculés par</strong><small>Jour · Semaine · Mois</small></span></div>{minimumPreview}</section>:minimumPreview}

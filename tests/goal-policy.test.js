@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {goalMinimum,updateGoalEntry} from '../src/goal-policy.js';
+import {goalMinimum,updateGoalEntry,minimumGoalAmount,meetsGoalMinimum} from '../src/goal-policy.js';
 
 const month=n=>({day:null,week:null,month:n});
 const week=n=>({day:null,week:n,month:null});
@@ -65,4 +65,17 @@ test('Équivalents modifiés : nouvelle référence et contrôle du minimum dans
  assert.throws(()=>updateGoalEntry(previous,week(1),options),/minimum/);
  assert.throws(()=>updateGoalEntry(previous,empty,options),/minimum/);
  assert.deepEqual(updateGoalEntry(previous,week(5),{...options,admin:true}),{...week(5),minimum:{period:'week',amount:5}});
+});
+
+
+test('Minimum : plancher calculé pour chaque unité et aucun équivalent inférieur',()=>{
+ const minimum={period:'month',amount:20},date='2026-10-29',workdays=[1,2,3,4,5];
+ for(const period of ['day','week','month']) {
+  const floor=minimumGoalAmount(period,minimum,date,workdays);
+  assert(Number.isInteger(floor)&&floor>0);
+  assert(meetsGoalMinimum({[period]:floor},minimum,date,workdays));
+  assert(!meetsGoalMinimum({[period]:floor-1},minimum,date,workdays));
+  assert.throws(()=>updateGoalEntry({minimum},{day:null,week:null,month:null,[period]:floor-1},{date,workdays}),/minimum/);
+ }
+ assert.equal(minimumGoalAmount('day',null,date,workdays),0);
 });
