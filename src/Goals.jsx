@@ -72,7 +72,7 @@ export function GoalForm({services,goals,workdays,initialServiceId,initialPeriod
     editor.change({period:basis,amount:'',remove:true});
     await editor.flush();
   }
-  const minimumPreview=<div className="goal-preview" aria-live="polite"><span className="form-label">{admin?'CIBLES CALCULÉES POUR CE MINIMUM':'CIBLES CALCULÉES POUR LA PÉRIODE EN COURS'}</span><div className="goal-preview-grid">{GOAL_PERIODS.map(period=><div key={period}><span>{PREVIEW_LABELS[period]}</span><strong>{preview?formatNumber(preview[period]):'—'}</strong></div>)}</div></div>;
+  const minimumPreview=<div className="goal-preview" aria-live="polite"><span className="form-label">{admin?'CIBLES CALCULÉES POUR CE MINIMUM':'CIBLES CALCULÉES POUR LA PÉRIODE EN COURS'}</span><div className="goal-preview-grid">{GOAL_PERIODS.map(period=><div key={period}><span>{PREVIEW_LABELS[period]}</span><input className="text-input goal-equivalent-input" aria-label={PREVIEW_LABELS[period]} type="number" inputMode="numeric" min={0} max={GOAL_LIMIT} step="1" placeholder="—" value={period===basis?amount:(preview?.[period]??'')} disabled={disabled||!service} onChange={e=>{setViewPeriod(null);editor.change({period,amount:e.target.value});}}/></div>)}</div></div>;
   return <form className={`goal-form${admin?' admin-goal-form':''}`}  onSubmit={event=>{event.preventDefault();void editor.flush();}}>
     <label><span className="form-label">SERVICE</span><select className="text-input" aria-label="Service pour les objectifs" value={service} onChange={e=>{const id=e.target.value;void loadService(id);}} disabled={disabled||!services.length}>
       {!services.length&&<option value="">Aucun service disponible</option>}{services.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}

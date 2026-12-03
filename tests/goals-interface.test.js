@@ -313,3 +313,17 @@ test('Modifier un équivalent semaine crée la nouvelle référence sans écritu
   }finally{if(tree)await act(async()=>tree.unmount());}
  }
 });
+
+test('Cibles calculées éditables : modifier une case recalcule et enregistre sa nouvelle référence',async()=>{
+ for(const admin of [true,false]) {
+  let tree;const saves=[];
+  try {
+   await act(async()=>{tree=TestRenderer.create(React.createElement(GoalForm,{...props,admin,goals:{s1:{month:10,week:null,day:null,revision:'direct-target-001'}},onSave:async body=>{saves.push(body);return {goals:{s1:{...body.values,revision:'direct-target-002'}}}}}));});
+   const field=label=>tree.root.findByProps({'aria-label':label});
+   await act(async()=>field('Cible semaine').props.onChange({target:{value:'5'}}));
+   assert.equal(field('Cible semaine').props.value,'5');assert.notEqual(field('Cible mois').props.value,10);
+   await act(async()=>tree.root.findByType('form').props.onSubmit({preventDefault(){}}));
+   assert.equal(saves.length,1);assert.deepEqual(saves[0].values,{day:null,week:5,month:null});
+  }finally{if(tree)await act(async()=>tree.unmount());}
+ }
+});

@@ -1916,3 +1916,6 @@ p,h1,h2,h3 { margin:0; }
 [data-theme='dark'] .goal-card.is-reached .goal-track { background:#3f6249; }
 [data-theme='dark'] .goal-card.is-reached .goal-track > span { background:#91c99e; }
 [data-theme='dark'] .goal-card.is-reached .goal-state { color:#b7e6c1; }
+
+/* Équivalents éditables : même largeur, contraste des champs conservé. */
+.goal-preview-grid .goal-equivalent-input { width:100%; min-width:0; min-height:44px; margin-top:5px; padding:8px; text-align:center; font-size:18px; font-weight:750; font-variant-numeric:tabular-nums; }
