@@ -425,6 +425,12 @@ function AdminContent({onClose,data,session,onChanged}) {
         <div className="admin-note"><Info size={15}/> Les ventes déjà enregistrées restent attachées à leur département d’origine.</div>
       </>}
       {(tab==='sellers'||tab==='services')&&adminStore&&<>
+        {tab==='sellers'&&(storeSellers.length===0?<div className="empty-admin">Aucun vendeur dans ce magasin. Ajoutez le premier prénom ci-dessous.</div>:<div className="seller-card-list">{storeSellers.map(item=><SellerCard key={item.id}
+            seller={item} departments={storeDepartments} storeId={adminStore} token={token} busy={busy}
+            editing={editing===item.id} onEdit={()=>void beginEdit(item.id)} onFinishEdit={finishEdit}
+            onRename={(value,expected)=>rename('sellers',item,value,expected)}
+            onArchive={()=>{if(item.active&&!window.confirm(`Archiver « ${item.name} » ? Son historique sera conservé.`))return;run(()=>api(`/api/admin/entities/sellers/${item.id}`,{method:'PATCH',token,body:{active:!item.active,storeId:adminStore}}),item.active?'Élément archivé.':'Élément restauré.');}}
+            workdaysOpen={expandedSeller===item.id} onToggleWorkdays={()=>void toggleWorkdays(item.id)} onBusy={()=>{}} onChanged={onChanged}/>)}</div>)}
         <div className="admin-section-heading"><div><h3>{tab==='sellers'?'Vendeurs':'Vos services'}</h3><p>{tab==='sellers'?'Ajoutez et gérez les vendeurs de ce magasin. L’archivage conserve leur historique.':'L’ordre et la suppression concernent ce magasin. Les noms des services restent communs à tous les magasins.'}</p></div></div>
         {!adminStore?<div className="empty-admin">Choisissez d’abord le magasin à gérer.</div>:<>
           {tab==='sellers'?<form className="add-seller" onSubmit={e=>{
@@ -451,13 +457,7 @@ function AdminContent({onClose,data,session,onChanged}) {
             <input className="text-input" aria-label="Nom du service" placeholder="Intitulé du service" value={name} onChange={e=>setName(e.target.value)} required maxLength={60}/>
             <button className="primary-button" disabled={busy}><Plus size={16}/> Ajouter</button>
           </form>}
-          {tab==='sellers' ? (storeSellers.length===0?<div className="empty-admin">Aucun vendeur dans ce magasin. Ajoutez le premier prénom ci-dessus.</div>:<div className="seller-card-list">{storeSellers.map(item=><SellerCard key={item.id}
-            seller={item} departments={storeDepartments} storeId={adminStore} token={token} busy={busy}
-            editing={editing===item.id} onEdit={()=>void beginEdit(item.id)} onFinishEdit={finishEdit}
-            onRename={(value,expected)=>rename('sellers',item,value,expected)}
-            onArchive={()=>{if(item.active&&!window.confirm(`Archiver « ${item.name} » ? Son historique sera conservé.`))return;run(()=>api(`/api/admin/entities/sellers/${item.id}`,{method:'PATCH',token,body:{active:!item.active,storeId:adminStore}}),item.active?'Élément archivé.':'Élément restauré.');}}
-            workdaysOpen={expandedSeller===item.id} onToggleWorkdays={()=>void toggleWorkdays(item.id)} onBusy={()=>{}} onChanged={onChanged}/>)}</div>)
-          : (orderedServices.length===0?<div className="empty-admin">Aucun service dans ce magasin.</div>:<div className="entity-list">{orderedServices.map((item,index)=><div className={`entity-row service-entity-row ${!item.active?'is-archived':''}`} key={item.id}>
+          {tab==='services'&&(orderedServices.length===0?<div className="empty-admin">Aucun service dans ce magasin.</div>:<div className="entity-list">{orderedServices.map((item,index)=><div className={`entity-row service-entity-row ${!item.active?'is-archived':''}`} key={item.id}>
             {editing===item.id?<AutoNameEditor name={item.name} disabled={busy} onSave={(value,expected)=>rename('services',item,value,expected)} onFinish={finishEdit}/>
             :<><div className="entity-name"><strong>{item.name}</strong>{!item.active&&<span className="archived-label">Inactif</span>}</div><div className="entity-actions">
               <button className="icon-button order-button" aria-label={`Monter ${item.name}`} title="Monter" disabled={busy||index===0} onClick={()=>moveService(index,-1)}><ArrowUp size={16}/></button><button className="icon-button order-button" aria-label={`Descendre ${item.name}`} title="Descendre" disabled={busy||index===orderedServices.length-1} onClick={()=>moveService(index,1)}><ArrowDown size={16}/></button>
