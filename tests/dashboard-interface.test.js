@@ -216,3 +216,9 @@ test('Alerte de profil : variante limitée, annonce accessible, fermeture et act
     assert.equal(closed,2);assert.equal(undone,1);
   } finally {if(tree)await act(async()=>tree.unmount());}
 });
+
+test('Activité : objectif atteint horodaté, distinct des ventes et classé chronologiquement',()=>{
+ const html=render(ActivityCard,{hasSession:true,activity:[{id:'sale',sellerId:1,sellerName:'Morgan',serviceName:'TRC',createdAt:'2026-10-29T10:00:00Z'}],achievements:[{id:'goal1',sellerId:1,sellerName:'Morgan',serviceName:'DMAX',createdAt:'2026-10-29T11:00:00Z'}]});
+ assert.match(html,/a atteint son objectif du jour sur/);assert.match(html,/Objectif atteint/);
+ assert(html.indexOf('DMAX')<html.indexOf('TRC'));assert.equal((html.match(/Aujourd’hui ·/g)||[]).length,2);
+});

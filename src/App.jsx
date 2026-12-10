@@ -389,10 +389,11 @@ function Ranking({leaders,hasSession}) {
   </section>;
 }
 function ActivityRow({item}) {
-  return <div className="activity-row"><Avatar name={item.sellerName} id={item.sellerId} size="small"/><div><p><strong>{item.sellerName}</strong> a ajouté <strong>{item.serviceName}</strong></p><span>Aujourd’hui · {timeLabel(item.createdAt)}</span></div><span className="activity-add">+1</span></div>;
+  return <div className="activity-row"><Avatar name={item.sellerName} id={item.sellerId} size="small"/><div><p><strong>{item.sellerName}</strong>{item.kind==='goal-achievement'?' a atteint son objectif du jour sur ':' a ajouté '}<strong>{item.serviceName}</strong></p><span>Aujourd’hui · {timeLabel(item.createdAt)}</span></div><span className="activity-add">{item.kind==='goal-achievement'?<Trophy size={17} aria-label="Objectif atteint"/>:'+1'}</span></div>;
 }
-function ActivityCard({activity,hasSession}) {
-  const [expanded,setExpanded]=useState(false),items=activity||[];
+function ActivityCard({activity,achievements=[],hasSession}) {
+  const [expanded,setExpanded]=useState(false);
+  const items=[...(activity||[]),...achievements.filter(e=>Number.isFinite(Date.parse(e.createdAt))).map(e=>({...e,id:`goal-${e.id}`,kind:'goal-achievement'}))].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
   return <section className="panel activity-panel"><div className="activity-heading"><div><div className="section-kicker"><span className="kicker-line"/> AU FIL DE LA JOURNÉE</div><h2>Activité récente</h2></div><span className="activity-live"><Dot/> EN DIRECT</span></div>
     {items.length>0?<div className="activity-list">
       {items.slice(0,4).map(item=><ActivityRow key={item.id} item={item}/>)}
@@ -1221,7 +1222,7 @@ function AppContent() {
           {session&&<GoalsPanel services={data.services} goals={currentGoals} workdays={goalState.workdays} stats={stats} date={data.today} feedbackScope={owner} loading={goalState.loading} error={goalState.error} offline={connection==='offline'} onEdit={(serviceId,period)=>setGoalModal({serviceId,period})} onRetry={loadGoals}/>}
           <Summary stats={stats} hasSession={!!session} storeId={session?.storeId} departments={departments} goals={currentSummary} goalsLoading={summaryState.key===summaryKey&&summaryState.loading} goalsError={summaryState.key===summaryKey?summaryState.error:''} onRetry={loadSummaryGoals}/>
           <Ranking leaders={stats?.leaderboard} hasSession={!!session}/>
-        </div><div className="right-column"><ActivityCard activity={stats?.activity} hasSession={!!session}/></div></div>
+        </div><div className="right-column"><ActivityCard activity={stats?.activity} achievements={achievement.events} hasSession={!!session}/></div></div>
         <footer className="page-footer"><span>La vente, c’est notre rayon. Les services aussi. 😉</span></footer>
       </main>
     </div>

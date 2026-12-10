@@ -2,12 +2,13 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Trophy} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
+import {saleMessage} from './sale-message.js';
 import {achievementMessage,achievementSeenKey} from './goal-achievement.js';
 
 function seen(event){try{return localStorage.getItem(achievementSeenKey(event))==='1';}catch{return false;}}
 
 export function useGoalAchievements({enabled,storeId,sellerId,departmentId,day,owner,salesSignal,goalsSignal,notificationsEnabled=false,canPresent=true}) {
-  const [batch,setBatch]=useState({scope:'',events:[]}),[current,setCurrent]=useState(null);
+  const [batch,setBatch]=useState({scope:'',events:[]}),[pending,setPending]=useState({scope:'',events:[]}),[current,setCurrent]=useState(null);
   const scope=enabled?JSON.stringify([owner,departmentId,day]):'',scopeRef=useRef(scope),sequence=useRef(0),inFlight=useRef(''),memory=useRef(new Set());
   scopeRef.current=scope;
   const refresh=useCallback(async()=>{
@@ -18,11 +19,12 @@ export function useGoalAchievements({enabled,storeId,sellerId,departmentId,day,o
       if(id!==sequence.current||scopeRef.current!==scope||result?.date!==day)return;
       const events=(Array.isArray(result.events)?result.events:[]).filter(e=>typeof e.id==='string'&&e.storeId===storeId&&e.date===day&&e.departmentId===departmentId&&Number.isInteger(e.sellerId)&&Number.isInteger(e.serviceId));
       setBatch({scope,events});
+      setPending(old=>({scope,events:[...new Map([...(old.scope===scope?old.events:[]),...events].map(e=>[achievementSeenKey(e),e])).values()]}));
     } catch { /* Les ventes restent utilisables ; la prochaine synchronisation réessaiera. */ }
     finally{if(id===sequence.current)inFlight.current='';}
   },[scope,day,storeId,departmentId]);
   useEffect(()=>{
-    sequence.current++;inFlight.current='';setCurrent(null);setBatch({scope,events:[]});
+    sequence.current++;inFlight.current='';setCurrent(null);setBatch({scope,events:[]});setPending({scope,events:[]});
     if(!scope)return;
     void refresh();
     const sync=()=>{if(document.visibilityState==='visible')void refresh();};
@@ -47,22 +49,23 @@ export function useGoalAchievements({enabled,storeId,sellerId,departmentId,day,o
       if(cancelled||typeof messaging.onMessage!=='function')return;
       stop=messaging.onMessage(messaging.getMessaging(),payload=>{
         const data=payload.data;
-        if(cancelled||data?.kind!=='goal-achievement'||data.storeId!==storeId||data.departmentId!==departmentId||data.date!==day||Number(data.sellerId)===Number(sellerId))return;
+        if(cancelled||!['goal-achievement','sale'].includes(data?.kind)||data.storeId!==storeId||data.departmentId!==departmentId||data.date!==day||Number(data.sellerId)===Number(sellerId))return;
         void refresh();
-        registration.showNotification('Objectif atteint !',{body:achievementMessage(data.serviceName,data.sellerName),tag:`goal-${data.saleId}`,icon:new URL('icons/icon-192-v3.png',document.baseURI||window.location.href).href}).catch(()=>{});
+        const goal=data.kind==='goal-achievement';
+        registration.showNotification(goal?'Objectif atteint !':'Ventes pour l’équipe !',{body:goal?achievementMessage(data.serviceName,data.sellerName):saleMessage(data.serviceName,data.sellerName,Number(data.count)||1),tag:`${goal?'goal':'sale'}-${data.saleId}`,icon:new URL('icons/icon-192-v3.png',document.baseURI||window.location.href).href}).catch(()=>{});
       });
     }).catch(()=>{});
     return ()=>{cancelled=true;stop?.();};
   },[scope,storeId,departmentId,day,sellerId,notificationsEnabled,refresh]);
   useEffect(()=>{
-    if(!scope||!canPresent||current||batch.scope!==scope)return;
-    const event=batch.events.find(e=>!memory.current.has(achievementSeenKey(e))&&!seen(e));
+    if(!scope||!canPresent||current||pending.scope!==scope)return;
+    const event=pending.events.find(e=>!memory.current.has(achievementSeenKey(e))&&!seen(e));
     if(!event)return;
     const key=achievementSeenKey(event);memory.current.add(key);
     try{localStorage.setItem(key,'1');}catch{}
     setCurrent({scope,event});
-  },[scope,current,batch,canPresent]);
-  return {event:canPresent&&current?.scope===scope?current.event:null,close:()=>setCurrent(null)};
+  },[scope,current,pending,canPresent]);
+  return {events:batch.scope===scope?batch.events:[],event:canPresent&&current?.scope===scope?current.event:null,close:()=>setCurrent(null)};
 }
 
 export function GoalAchievementDialog({event,onClose}) {

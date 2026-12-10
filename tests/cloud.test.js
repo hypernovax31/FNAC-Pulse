@@ -2801,3 +2801,19 @@ test('Notifications groupées : 10 secondes, vendeur/service, annulations, concu
  const late=await db.get(`pulseStores/${store}/sales/group-sale-000010`);await db.commit([db.write(late.name,{...late.data,deletedAt:'cancelled'})]);clock+=5000;
  await worker.queue({messages:lateJobs.map(makeMessage)},env);assert.equal(sent.length,before+4);assert(sent.slice(-2).every(x=>x.sale.count===1));
 });
+
+test('Objectifs simultanés : une annonce et un push distincts pour chacun des services',async()=>{
+ const db=new MemoryDb(),queued=[],sent=[],store=LEGACY_STORE_ID,uid='simultaneous-viewer';
+ const worker=createWorker({createDb:()=>db,verifyIdToken:async()=>({sub:uid,role:'seller',storeId:store,sellerId:2,sellerKey:'s2',accessVersion:'v1'}),sendFcm:async(_env,token,sale)=>sent.push({token,sale})});
+ const env={FIREBASE_PROJECT_ID:'demo-fnac',PULSE_QUEUE:{async sendBatch(items){queued.push(...items.map(x=>x.body))}}},ctx={waitUntil(p){p.catch(()=>{})}};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ const token='simultaneous-colleague-token-1234567890',tokenId=await digestBase64(token),goalUid=`seller-${(await digestBase64(`${store}:1`)).slice(0,28)}`,day=parisToday();
+ await db.commit([db.write(`pulseAccess/${uid}`,{active:true,storeId:store,sellerId:2,version:'v1'}),db.write(`pulseTokens/${tokenId}`,{token,uid,storeId:store,accessVersion:'v1'}),db.write(`pulseGoals/${goalUid}`,{goals:{s1:{day:1},s4:{day:1},s5:{day:1}},workdays:[0,1,2,3,4,5,6]})]);
+ for(const serviceId of [1,4,5])await db.commit([db.write(`pulseStores/${store}/sales/simultaneous-sale-${serviceId}`,{id:`simultaneous-sale-${serviceId}`,storeId:store,sellerId:1,serviceId,departmentId:'tech',businessDate:day,source:'sale',createdAt:new Date(Date.now()-10000).toISOString()})]);
+ const call=async()=>{const r=await worker.fetch(new Request('https://worker.test/api/goal-achievements/check',{method:'POST',headers:{authorization:'Bearer viewer','content-type':'application/json'},body:'{}'}),env,ctx);assert.equal(r.status,200);return r.json()};
+ const result=await call();assert.equal(result.events.length,3);assert(result.events.every(e=>Number.isFinite(Date.parse(e.createdAt))));
+ assert.equal(queued.length,3);await worker.queue({messages:queued.map(makeMessage)},env);
+ assert.equal(sent.length,3);assert.equal(new Set(sent.map(x=>x.sale.saleId)).size,3);
+ assert.deepEqual(sent.map(x=>x.sale.serviceId).sort((a,b)=>a-b),[1,4,5]);
+ await call();await worker.queue({messages:queued.map(makeMessage)},env);assert.equal(sent.length,3,'aucun renvoi des objectifs déjà notifiés');
+});

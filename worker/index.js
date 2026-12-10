@@ -220,7 +220,7 @@ export async function sendFcm(env,token,sale) {
       // Trois impulsions courtes, uniquement lorsque le navigateur et le
       // système autorisent encore cette option Web Push non standard.
       webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{icon,badge:icon,tag:`${sale.kind==='goal-achievement'?'goal':'sale'}-${sale.saleId}`,vibrate:[70,70,70,70,70]},fcm_options:{link:appUrl.href}},
-      data:{saleId:sale.saleId,storeId:sale.storeId,...(sale.kind==='goal-achievement'?{kind:sale.kind,sellerId:String(sale.sellerId),departmentId:sale.departmentId,date:sale.date,sellerName:sale.sellerName,serviceName:sale.serviceName}:{})}}}),
+      data:{saleId:sale.saleId,storeId:sale.storeId,kind:sale.kind==='goal-achievement'?'goal-achievement':'sale',sellerId:String(sale.sellerId||''),departmentId:sale.departmentId||'',date:sale.date||today(),sellerName:sale.sellerName||'',serviceName:sale.serviceName||'',count:String(sale.count||1)}}}),
   });
   const data=await r.json().catch(()=>({}));
   if(!r.ok) {
@@ -1898,7 +1898,7 @@ export function createWorker(deps={}) {
       }
       if(event.generation!==salesGeneration(source.marker?.data)||event.departmentId!==departmentId)continue;
       if(event.status==='pending'||event.status==='dispatching')await dispatchGoalAchievement(env,db,id);
-      events.push({id,storeId,date:event.date,sellerId:event.sellerId,serviceId:event.serviceId,departmentId:event.departmentId,sellerName:candidate.sellerName,serviceName:candidate.serviceName});
+      events.push({id,storeId,date:event.date,sellerId:event.sellerId,serviceId:event.serviceId,departmentId:event.departmentId,sellerName:candidate.sellerName,serviceName:candidate.serviceName,createdAt:new Date(event.createdAt).toISOString()});
     }
     return {date:today(),events};
   }

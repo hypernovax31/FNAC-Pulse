@@ -67,7 +67,37 @@ test('Notifications au premier plan : collègues autorisés seulement, même tag
   const data={...event,kind:'goal-achievement',saleId:event.id,sellerId:'1'};
   await act(async()=>{globalThis.__goalPushListener({data});await tick();});
   assert.equal(shown.length,1);assert.equal(shown[0].options.tag,'goal-event-1');assert.match(shown[0].options.body,/Morgan a atteint son objectif du jour sur DMAX/);
-  for(const changes of [{sellerId:'2'},{storeId:'other'},{departmentId:'editorial'},{date:'2026-11-01'},{kind:'sale'}])globalThis.__goalPushListener({data:{...data,...changes}});
+  for(const changes of [{sellerId:'2'},{storeId:'other'},{departmentId:'editorial'},{date:'2026-11-01'},{kind:'unknown'}])globalThis.__goalPushListener({data:{...data,...changes}});
   await act(async()=>{await tick();});assert.equal(shown.length,1);
  } finally {if(tree)await act(async()=>tree.unmount());e.restore();}
+});
+
+test('Réussites simultanées : chaque service est présenté, même après une réponse partielle',async()=>{
+ const e=environment();let tree,active;const events=[event,{...event,id:'event-2',serviceId:2,serviceName:'TRC'},{...event,id:'event-3',serviceId:3,serviceName:'FVD'}];let response=events;
+ globalThis.__achievementApi=async()=>({date:event.date,events:response});
+ function Harness(){active=useGoalAchievements(props);return active.event?React.createElement(GoalAchievementDialog,{key:active.event.id,event:active.event,onClose:active.close}):null;}
+ try {
+  await act(async()=>{tree=TestRenderer.create(React.createElement(Harness));await tick();});
+  assert.match(text(tree.toJSON()),/DMAX/);
+  response=[events[0]];await act(async()=>{e.events.get('visibilitychange')();await tick();});
+  await act(async()=>{active.close();await tick();});assert.match(text(tree.toJSON()),/TRC/);
+  await act(async()=>{[...e.timers.values()].filter(t=>t.ms===5000).at(-1).fn();await tick();});assert.match(text(tree.toJSON()),/FVD/);
+  await act(async()=>{active.close();await tick();});assert.equal(tree.toJSON(),null);assert.equal(e.saved.size,3);
+ }finally{if(tree)await act(async()=>tree.unmount());e.restore();}
+});
+
+test('Premier plan : une notification par vente groupée et par objectif de service',async()=>{
+ const e=environment();let tree;const shown=[];
+ Object.defineProperty(globalThis,'Notification',{configurable:true,value:{permission:'granted'}});
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serviceWorker:{ready:Promise.resolve({showNotification:async(title,options)=>shown.push({title,options})})}}});
+ globalThis.__achievementApi=async()=>({date:event.date,events:[]});
+ function Harness(){useGoalAchievements({...props,notificationsEnabled:true});return null;}
+ try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(Harness));await tick();await tick();});
+  for(const kind of ['sale','goal-achievement'])for(let serviceId=1;serviceId<=3;serviceId++){
+   await act(async()=>{globalThis.__goalPushListener({data:{...event,kind,serviceId,saleId:kind+'-'+serviceId,count:'2'}});await tick();});
+  }
+  assert.equal(shown.length,6);assert.equal(new Set(shown.map(x=>x.options.tag)).size,6);
+  assert.match(shown[0].options.body,/2 DMAX faits/);
+ }finally{if(tree)await act(async()=>tree.unmount());e.restore();}
 });
