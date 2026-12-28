@@ -21,11 +21,11 @@ test('Médaillon : recto, gravure personnalisée, glissement 360° et rotation c
   await act(async()=>{tree=TestRenderer.create(React.createElement(Medal,{badge:BADGES[0],award}));});
   assert.match(text(tree.toJSON()),/Florent/);assert.match(text(tree.toJSON()),/Fnac Bordeaux Lac/);assert.match(text(tree.toJSON()),/11:05:30/);
   const stage=()=>tree.root.findByProps({className:'medal-stage'}),object=()=>tree.root.findAll(n=>String(n.props.className||'').startsWith('medal-object'))[0];
-  await act(async()=>stage().props.onPointerDown({clientX:0,pointerId:1,currentTarget:{setPointerCapture(){}}}));
-  await act(async()=>stage().props.onPointerMove({clientX:300}));assert.equal(object().props.style.transform,'rotateY(360deg)');
+  await act(async()=>stage().props.onPointerDown({clientX:0,clientY:0,pointerId:1,currentTarget:{setPointerCapture(){}}}));
+  await act(async()=>stage().props.onPointerMove({clientX:360/1.05,clientY:0}));assert.equal(object().props.style.transform,'rotateX(0deg) rotateY(360deg)');
   await act(async()=>stage().props.onPointerUp());
-  await act(async()=>stage().props.onKeyDown({key:'ArrowRight',preventDefault(){}}));assert.equal(object().props.style.transform,'rotateY(390deg)');
-  assert.equal(tree.root.findAllByProps({className:'medal-edge'}).length,48);
+  await act(async()=>stage().props.onKeyDown({key:'ArrowRight',preventDefault(){}}));assert.equal(object().props.style.transform,'rotateX(0deg) rotateY(390deg)');
+  assert.equal(tree.root.findAllByProps({className:'medal-edge'}).length,64);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
 test('Collection : 14 médaillons, badges verrouillés et accès aux gravures des acquis',async()=>{
