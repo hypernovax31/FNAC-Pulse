@@ -28,11 +28,11 @@ test('Médaillon : recto, gravure personnalisée, glissement 360° et rotation c
   assert.equal(tree.root.findAllByProps({className:'medal-edge'}).length,64);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
-test('Collection : 14 médaillons, badges verrouillés et accès aux gravures des acquis',async()=>{
+test('Collection : 31 modèles, badges verrouillés et accès aux gravures des acquis',async()=>{
  let tree;
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}));});
-  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,14);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
+  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,31);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
   await act(async()=>tiles[0].props.onClick());assert.match(text(tree.toJSON()),/Florent/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
@@ -65,5 +65,15 @@ test('Collection : mémoriser le défilement pendant un détail, remettre à zé
   assert.equal(scroller.scrollTop,640);assert.deepEqual(focusOptions,{preventScroll:true});
   await act(async()=>tree.unmount());scroller.scrollTop=640;
   await act(async()=>{tree=render()});assert.equal(scroller.scrollTop,0,'réouverture de la collection = nouvelle visite');
+ }finally{if(tree)await act(async()=>tree.unmount())}
+});
+
+test('Éditions : chaque semaine occupe sa propre carte et compte dans le rang',async()=>{
+ let tree;const editions=Array.from({length:6},(_,i)=>({...award,id:`weekly-piece:2026-0${i+1}-05`,badgeId:'weekly-piece',edition:`Semaine 0${i+1} · 2026`,variant:i,periodStart:`2026-0${i+1}-05`}));
+ try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:editions,total:0,onClose(){},onRetry(){}}));});
+  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));
+  assert.equal(tiles.length,36);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
+  await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Semaine 06 · 2026/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });

@@ -1,5 +1,5 @@
 // Dessins vectoriels locaux : aucune police, image ou donnée personnelle distante.
-const PATHS={
+export const EMBLEM_PATHS={
  clap:['M4 7h16v13H4z','M4 7V3h16v4','M8 3l3 4m3-4l3 4'],
  bolt:['M13 2L3 14h8l-1 8 11-13h-8z'],
  pillar:['M3 9l9-6 9 6z','M5 11v8m5-8v8m4-8v8m5-8v8M3 21h18'],
@@ -12,8 +12,38 @@ const PATHS={
  gauge:['M12 2q2 6 5 7l1-4q7 11-1 16-6 4-11-1T12 2z','M12 12q-5 6 0 8 5-2 0-8z'],
  swiss:['M20 3l-4 4 1 3 3 1 3-4q2 8-7 9L8 23l-4-4 8-8Q8 2 16 1'],
  turtle:['M7 8h10l3 7H4z','M9 8l-2-4m8 4l2-4M6 15l-2 5m14-5l2 5M20 11h3v4h-3M9 8l3 7 3-7'],
+
+ compass:['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20','M16 8l-2 6-6 2 2-6z'],
+ sparkle:['M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'],
+ gem:['M3 8l4-5h10l4 5-9 13z','M3 8h18M7 3l5 18 5-18'],
+ sun:['M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10','M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12l2 2M4 20l2-2M18 6l2-2'],
+ leaf:['M4 20Q0 3 21 3q0 20-17 17z','M4 20L17 7m-9 9v-5m5 0h5'],
+ star:['M12 2l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'],
+ mountain:['M2 21L10 4l4 8 2-3 6 12z','M7 10l3 2 3-2'],
+ coffee:['M4 7h13v7a6 6 0 0 1-13 0z','M17 8h2a3 3 0 0 1 0 6h-2M3 22h16M7 2v2m4-2v2'],
+ check:['M6 3h12v18H6z','M9 13l2 2 5-6M9 6h6'],
+ seven:['M5 4h14L9 21','M7 13h10'],
+ ten:['M3 8l3-3v14','M15 5a5 5 0 0 1 5 5v4a5 5 0 0 1-10 0v-4a5 5 0 0 1 5-5z'],
+ steps:['M3 20h6v-6h6V8h6V3','M5 8l4-4 4 4M9 4v6'],
+ balance:['M12 3v18M7 21h10M4 7h16','M4 7l-3 8h6zm16 0l-3 8h6z'],
+ phoenix:['M12 21Q1 16 3 3l7 7 2-7 2 7 7-7q2 13-9 18z','M8 14l4 4 4-4'],
+ pendulum:['M4 21L10 3h4l6 18z','M12 6l4 10M9 21h6','M16 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4'],
+ lantern:['M8 4V2h8v2M6 6h12l2 14H4z','M6 6l2 14m10-14l-2 14M9 4h6','M12 10q-5 5 0 7 5-2 0-7z'],
+ 'calendar-half':['M4 5h16v16H4z','M4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2'],
+ moon:['M21 14A10 10 0 0 1 10 3a9 9 0 1 0 11 11z','M17 2v4m-2-2h4'],
+ orbit:['M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10','M3 3q10-4 18 18Q25 11 3 3zm0 18Q-1 11 21 3Q11-1 3 21z'],
+ stopwatch:['M9 2h6M12 2v3m6 1l2-2','M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16','M12 9v5l3 2'],
+ 'crown-clock':['M4 10L2 3l6 3 4-4 4 4 6-3-2 7z','M12 12a5 5 0 1 0 0 10 5 5 0 0 0 0-10','M12 14v3h2'],
 };
 export const METAL_COLORS={gold:{base:[.83,.66,.34],light:'#fff0c7',mid:'#c9a25a',dark:'#59401d'},silver:{base:[.75,.79,.83],light:'#f6fafc',mid:'#a7b3bf',dark:'#39434e'},bronze:{base:[.76,.47,.30],light:'#ffe2c5',mid:'#be865d',dark:'#58351f'}};
+Object.assign(METAL_COLORS,{
+ cobalt:{base:[.32,.55,.85],light:'#d2ebff',mid:'#5e8fc1',dark:'#243b60'},
+ emerald:{base:[.25,.65,.50],light:'#d3f9dd',mid:'#5da98d',dark:'#1e4e3f'},
+ titanium:{base:[.62,.43,.78],light:'#f1ddff',mid:'#a387c6',dark:'#4b356b'},
+ rose:{base:[.85,.57,.55],light:'#ffe3e0',mid:'#dba6a0',dark:'#7a4848'},
+ copper:{base:[.85,.50,.28],light:'#ffe2bb',mid:'#d29862',dark:'#77472c'},
+ obsidian:{base:[.32,.36,.43],light:'#becbdc',mid:'#65758d',dark:'#1b2535'},
+});
 export function medalDate(award){
  const at=new Date(award.obtainedAt),valid=Number.isFinite(at.getTime());
  return {date:valid?at.toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'long',year:'numeric'}):'Date indisponible',time:valid?at.toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''};
@@ -28,7 +58,7 @@ function fit(ctx,text,width,size,weight=600){
 }
 export function paintEmblem(ctx,badge,cx,cy,size){
  ctx.save();ctx.translate(cx-size/2,cy-size/2);ctx.scale(size/24,size/24);ctx.lineWidth=.9;ctx.lineCap='round';ctx.lineJoin='round';
- if(PATHS[badge.icon])for(const d of PATHS[badge.icon])ctx.stroke(new Path2D(d));
+ if(EMBLEM_PATHS[badge.icon])for(const d of EMBLEM_PATHS[badge.icon])ctx.stroke(new Path2D(d));
  else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 16px sans-serif';ctx.fillText(badge.icon,12,13);}
  ctx.restore();
 }
@@ -36,19 +66,20 @@ export function engravingCanvas(badge,award,back=false,size=1024){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;const c=canvas.getContext('2d');if(!c)throw Error('Dessin du médaillon indisponible.');
  c.fillStyle='#000';c.fillRect(0,0,size,size);c.scale(size/1024,size/1024);c.fillStyle=c.strokeStyle='#fff';c.textAlign='center';c.textBaseline='middle';
  const label=(text,y,width,font,weight=600)=>{fit(c,String(text),width,font,weight);c.fillText(String(text),512,y);};
- label('FNAC PULSE',220,500,38,600);
+ label(back?badge.name:'FNAC PULSE',220,640,back?34:38,600);
  if(!back){
-  paintEmblem(c,badge,512,438,290);
-  c.font='600 64px sans-serif';const lines=wrapMedalText(c,badge.name,580);
-  lines.forEach((line,i)=>label(line,650+(i-(lines.length-1)/2)*70,600,64));
-  label('RÉUSSITE',805,340,27,500);
+  paintEmblem(c,badge,512,392,250);
+  c.font='600 60px sans-serif';const lines=wrapMedalText(c,badge.name,580);
+  lines.forEach((line,i)=>label(line,620+(i-(lines.length-1)/2)*66,640,60));
+  label(badge.short||'RÉUSSITE VALIDÉE',745,660,30,500);
+  if(badge.edition)label(badge.edition,805,600,27,500);
  }else{
   const {date,time}=medalDate(award);
   label(award.sellerName||'Votre réussite',394,590,92,600);
   let storeSize=44,lines;do{c.font=`500 ${storeSize}px sans-serif`;lines=wrapMedalText(c,award.storeName||'Votre magasin',560);if(lines.length<=2)break;storeSize-=2;}while(storeSize>22);
   lines.forEach((line,i)=>label(line,505+(i-(lines.length-1)/2)*(storeSize+8),570,storeSize,500));
   c.lineWidth=1.8;c.beginPath();c.moveTo(430,590);c.lineTo(594,590);c.stroke();
-  label(date,651,600,43,500);label(time,715,460,41,500);label('HEURE DE PARIS',805,400,25,500);
+  label(date,651,600,43,500);label(time,715,460,41,500);if(badge.edition)label(badge.edition,770,620,27,500);label('HEURE DE PARIS',825,400,24,500);
  }
  return canvas;
 }

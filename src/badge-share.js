@@ -36,7 +36,7 @@ export function paintBadgeShield(badge,award){
  c.save();rounded(c,70,70,1060,1460,16);c.clip();
  for(let i=0;i<80;i++){c.strokeStyle=`rgba(226,201,155,${i%3===0?.025:.009})`;c.lineWidth=1+(i%2);c.beginPath();const px=65+i*14;c.moveTo(px,65);c.bezierCurveTo(px-20,600,px+16,1000,px-4,1540);c.stroke();}c.restore();
  for(const [rx,ry] of [[48,48],[1152,48],[48,1552],[1152,1552],[48,800],[1152,800],[600,48],[600,1552]])circle(c,rx,ry,5,metalGradient(c,rx,ry,6,METAL_COLORS.silver),'#1e2a24',1);
- centered(c,'FNAC PULSE',120,34,960,'#d6c6a5',600);
+ centered(c,badge.edition?`FNAC PULSE · ${badge.edition}`:'FNAC PULSE',120,34,960,'#d6c6a5',600);
  textBlock(c,badge.name,230,72,960,2,'#fff7e8',650);
  // Le médaillon reste circulaire ; l'ensemble du cartouche, lui, est rectangulaire.
  const medal=document.createElement('canvas');let renderer=null;
@@ -56,7 +56,7 @@ export function paintBadgeShield(badge,award){
 }
 export async function badgeShareFile(badge,award){
  const canvas=paintBadgeShield(badge,award),blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('L’image n’a pas pu être créée.')),'image/png'));
- return new File([blob],`fnac-pulse-${badge.id}.png`,{type:'image/png'});
+ return new File([blob],`fnac-pulse-${badge.id.replace(/[^a-z0-9-]/gi,'-')}.png`,{type:'image/png'});
 }
 export async function shareBadgeFile(file,badge,{nav=globalThis.navigator,doc=globalThis.document,url=globalThis.URL}={}){
  const payload={files:[file],title:`${badge.name} · Fnac Pulse`};

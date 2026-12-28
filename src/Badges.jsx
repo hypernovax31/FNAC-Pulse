@@ -2,14 +2,15 @@ import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 
 import {Award,Zap,Landmark,Cpu,PartyPopper,Utensils,Target,Trophy,Flame,Wrench,Turtle,Clapperboard,Share2,Lock} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
-import {BADGES,badgeRank} from './badges.js';
-import {medalDate} from './medal-art.js';
+import {BADGES,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
+import {medalDate,EMBLEM_PATHS} from './medal-art.js';
 import {createMedalRenderer} from './medal-renderer.js';
 import {createMedalMotion} from './medal-motion.js';
 import {animateGoalSpring,reducedCelebrationMotion} from './goal-celebration.js';
 const ICONS={bolt:Zap,pillar:Landmark,chip:Cpu,hat:PartyPopper,menu:Utensils,target:Target,double:Trophy,triple:Trophy,gauge:Flame,swiss:Wrench,turtle:Turtle,clap:Clapperboard};
 export function MedalEmblem({badge,size=64}){
  const Icon=ICONS[badge.icon];
+ if(EMBLEM_PATHS[badge.icon]&&!Icon)return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS[badge.icon].map((d,i)=><path key={i} d={d}/>)}</svg>;
  return Icon?<Icon size={size} strokeWidth={1.5} aria-hidden="true"/>:<span className="medal-number" aria-hidden="true">{badge.icon}</span>;
 }
 export function Medal({badge,award}){
@@ -34,8 +35,8 @@ export function Medal({badge,award}){
     <canvas ref={canvas} className="medal-metal-canvas" aria-hidden="true"/>
     <div aria-hidden="true" className={`medal-object metal-${badge.metal}${pose.moving?' is-dragging':''}`} style={{transform:`rotateX(${pose.tilt}deg) rotateY(${pose.angle}deg)`, '--glint':`${50+Math.sin(pose.angle*Math.PI/180)*45}%`}}>
       {Array.from({length:64},(_,i)=><i key={i} className="medal-edge" style={{'--edge':`${i*5.625}deg`}}/>)}
-      <div className="medal-face medal-front"><div className="medal-inner"><span className="medal-brand">FNAC PULSE</span><div className="medal-logo"><MedalEmblem badge={badge} size={76}/></div><strong className="medal-title">{badge.name}</strong><span className="medal-signature">RÉUSSITE</span></div></div>
-      <div className="medal-face medal-back"><div className="medal-inner medal-engraving"><span className="medal-brand">FNAC PULSE</span><div className="medal-owner"><strong>{award.sellerName}</strong><span className="medal-store">{award.storeName}</span></div><div className="medal-divider"/><time dateTime={award.obtainedAt}>{date}<br/>{time}</time><span className="medal-signature">HEURE DE PARIS</span></div></div>
+      <div className="medal-face medal-front"><div className="medal-inner"><span className="medal-brand">FNAC PULSE</span><div className="medal-logo"><MedalEmblem badge={badge} size={76}/></div><strong className="medal-title">{badge.name}</strong><span className="medal-indication">{badge.short}</span>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}</div></div>
+      <div className="medal-face medal-back"><div className="medal-inner medal-engraving"><span className="medal-brand">{badge.name}</span><div className="medal-owner"><strong>{award.sellerName}</strong><span className="medal-store">{award.storeName}</span></div><div className="medal-divider"/><time dateTime={award.obtainedAt}>{date}<br/>{time}</time>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}<span className="medal-signature">HEURE DE PARIS</span></div></div>
     </div>
     <span className="sr-only">{back?`${award.sellerName}, ${award.storeName}, ${date} à ${time}, heure de Paris.`:badge.name}</span>
    </div>
@@ -57,7 +58,7 @@ function BadgeShareButton({badge,award}){
  </>;
 }
 export function BadgeDialog({award,onClose,celebrate=false,onPresented}){
- const badge=BADGES.find(x=>x.id===award.id),panel=useRef(null),canvas=useRef(null),presented=useRef(onPresented);presented.current=onPresented;
+ const badge=badgeForAward(award),panel=useRef(null),canvas=useRef(null),presented=useRef(onPresented);presented.current=onPresented;
  useEffect(()=>{presented.current?.(award);},[award.id]);
  useEffect(()=>{
   if(!celebrate||reducedCelebrationMotion())return;
@@ -73,7 +74,7 @@ export function BadgeDialog({award,onClose,celebrate=false,onPresented}){
  </Modal>;
 }
 export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
- const [selected,setSelected]=useState(null),earned=new Map(awards.map(a=>[a.id,a])),collection=useRef(null),scrollPosition=useRef(0),lastTile=useRef(null);
+ const [selected,setSelected]=useState(null),earned=[...new Map(awards.map(a=>[a.id,a])).values()],count=medalCount(awards),nextRank=nextBadgeRank(count),collection=useRef(null),scrollPosition=useRef(0),lastTile=useRef(null);
  useLayoutEffect(()=>{
   if(selected||!collection.current)return;
   const scroller=collection.current.closest('.modal-content');
@@ -90,20 +91,23 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
  if(selected)return <BadgeDialog award={selected} onClose={()=>setSelected(null)}/>;
  return <Modal title="Mes badges" subtitle="Vos réalisations, gravées dans le métal." onClose={onClose} wide>
   <div ref={collection} className="badge-collection">
-  <div className="badge-rank"><Award size={25}/><div><strong>{badgeRank(awards.length)}</strong><span>{awards.length} / {BADGES.length} médaillons · {total} vente{total>1?'s':''} comptabilisée{total>1?'s':''}</span></div></div>
+  <div className="badge-rank"><Award size={25}/><div><strong>{badgeRank(count)}</strong><span>{count} médaille{count!==1?'s':''} gagnée{count!==1?'s':''} · {total} vente{total>1?'s':''} comptabilisée{total>1?'s':''}</span><small>Chaque médaille compte, éditions comprises.{nextRank?` ${nextRank[1]} à ${nextRank[0]} médailles.`:''}</small></div></div>
 
   {loading&&<p role="status">Actualisation de la collection…</p>}
   {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={onRetry}>Réessayer</button></p>}
-  <div className="badge-collection-grid">{BADGES.map(b=>{
-   const award=earned.get(b.id);
-   return <button type="button" key={b.id} className={`badge-tile${award?' is-earned':''}`} disabled={!award} data-badge-id={b.id} onClick={event=>examine(award,event)} aria-label={`${b.name} — ${award?'obtenu, examiner le médaillon':'verrouillé'}`}>
-    <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong><small>{b.rule}</small><span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
-   </button>;
+  <div className="badge-collection-grid">{BADGES.flatMap(model=>{
+   const matches=earned.filter(a=>(a.badgeId||a.id.split(':')[0])===model.id).sort((a,b)=>(b.periodStart||b.obtainedAt).localeCompare(a.periodStart||a.obtainedAt));
+   return (matches.length?matches:[null]).map(award=>{
+    const b=award?badgeForAward(award):model;
+    return <button type="button" key={b.id} className={`badge-tile${award?' is-earned':''}`} disabled={!award} data-badge-id={b.id} onClick={event=>examine(award,event)} aria-label={`${b.name}${b.edition?` · ${b.edition}`:''} — ${award?'obtenu, examiner le médaillon':'verrouillé'}`}>
+     <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong>{b.edition&&<span className="badge-edition-label">{b.edition}</span>}<small>{b.rule}</small>{!award&&b.repeat&&<span className="badge-repeat-label">Nouvelle édition {b.repeat==='week'?'chaque semaine':b.repeat==='fortnight'?'chaque quinzaine':b.repeat==='month'?'chaque mois':'chaque trimestre'}</span>}<span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
+    </button>;
+   });
   })}</div>
   </div>
  </Modal>;
 }
-function seenKey(owner,id){return `fnac-pulse-badge-seen:${owner}:${id}`;}
+function seenKey(owner,id){return `fnac-pulse-badge-seen:${LEGACY_BADGE_IDS.includes(id)?'':'v2:'}${owner}:${id}`;}
 function wasSeen(owner,id){try{return localStorage.getItem(seenKey(owner,id))==='1';}catch{return false;}}
 export function useBadges({enabled,owner,signal,goalsSignal,day,canPresent=true}){
  const [state,setState]=useState({owner:'',awards:[],total:0,startedAt:null,error:'',loading:false}),[current,setCurrent]=useState(null),seen=useRef(new Set()),version=useRef(0),flight=useRef(false),ownerRef=useRef(owner);
@@ -111,7 +115,7 @@ export function useBadges({enabled,owner,signal,goalsSignal,day,canPresent=true}
  const refresh=useCallback(async()=>{
   if(!enabled||!owner||flight.current||document.visibilityState==='hidden')return;
   const id=version.current;flight.current=true;setState(s=>s.owner===owner?{...s,loading:true}:s);
-  try{const data=await api('/api/badges/check',{method:'POST',body:{}});if(id!==version.current||ownerRef.current!==owner)return;
+  try{const data=await api('/api/badges/check',{method:'POST',body:{presence:true,catalogVersion:2}});if(id!==version.current||ownerRef.current!==owner)return;
    setState({owner,awards:Array.isArray(data.awards)?data.awards:[],total:data.total||0,startedAt:data.startedAt,error:'',loading:false});
   }catch(e){if(id===version.current)setState(s=>({...s,owner,loading:false,error:e.message||'Badges indisponibles.'}));}
   finally{if(id===version.current)flight.current=false;}
