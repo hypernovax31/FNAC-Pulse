@@ -7,6 +7,7 @@ import { LEGACY_STORE_ID, comparePeople, sellerStoreId, serviceRemovedForStore, 
 import { validGoalValues, validWorkdays, normalizeWorkdays, goalTargets } from '../src/goals.js';
 import { updateGoalEntry } from '../src/goal-policy.js';
 import { achievementMessage,reachedDailyGoals } from '../src/goal-achievement.js';
+import {updateBadgeProgress} from '../src/badges.js';
 import { saleMessage } from '../src/sale-message.js';
 import { departmentsForStore, sellerDepartmentId, saleDepartmentId, TECH_DEPARTMENT_ID } from '../src/departments.js';
 import { summaryGoals } from '../src/summary-goals.js';
@@ -2170,8 +2171,37 @@ export function createWorker(deps={}) {
       msg.retry();
     }
   }
+  async function checkBadges(req,env,db) {
+    const s=await seller(req,env,db),storeId=s.claims.storeId,sellerId=Number(s.claims.sellerId);
+    const person=sellerBy(s.catalog,sellerId,storeId),departmentId=sellerDepartmentId(person);
+    const launchPath='pulseBadgeConfig/launch';let launch=await db.get(launchPath);
+    if(!launch){
+      try{await db.commit([db.write(launchPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}
+      launch=await db.get(launchPath);
+    }
+    const startedAt=launch.data.startedAt,day=today(),path=`pulseBadges/${s.claims.sub}`;
+    for(let attempt=0;attempt<4;attempt++){
+      const [prior,goalDoc,marker,guard]=await Promise.all([db.get(path),db.get(`pulseGoals/${await sellerUid(storeId,sellerId)}`),db.get(salesMarkerPath(storeId)),db.get(guardPath(storeId))]);
+      const start=prior?.data.through||new Date(startedAt).toLocaleDateString('en-CA',{timeZone:'Europe/Paris'});
+      let afterDate='',afterId='',rows=[],complete=false;
+      for(let page=0;page<10;page++){
+        const batch=await db.salesPeriodPage(`pulseStores/${storeId}/sales`,{start,end:day,limit:200,afterDate,afterId});
+        rows.push(...batch);if(batch.length<200){complete=true;break;}
+        const last=batch.at(-1);afterDate=last.data.businessDate;afterId=last.id;
+      }
+      if(!complete)fail(503,'Progression des badges temporairement indisponible. Vos ventes restent enregistrées.');
+      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
+      const result={awards:Object.values(state.awards),total:state.total,startedAt:new Date(startedAt).toISOString()};
+      if(prior&&JSON.stringify(state)===JSON.stringify(prior.data))return result;
+      try{
+        await db.commit([...saleAuthorizationChecks(db,s),db.verify(salesMarkerPath(storeId),precondition(marker)),db.verify(guardPath(storeId),precondition(guard)),db.verify(`pulseGoals/${await sellerUid(storeId,sellerId)}`,precondition(goalDoc)),db.write(path,state,precondition(prior))]);return result;
+      }catch(e){if(!conflict(e))throw e;}
+    }
+    fail(409,'Progression actualisée ailleurs. Réessayez.');
+  }
   async function routes(req,env,ctx) {
     const db=createDb(env),url=new URL(req.url),path=url.pathname,method=req.method;
+    if(method==='POST'&&path==='/api/badges/check')return checkBadges(req,env,db);
     if(method==='GET'&&path==='/api/health')return {ok:true};
     if(method==='GET'&&path==='/api/bootstrap')return publicCatalog((await catalog(db)).data,url.searchParams.get('storeId'));
     if(method==='POST'&&path==='/api/auth/login')return login(req,env,db,await readBody(req));

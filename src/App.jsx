@@ -28,6 +28,7 @@ import { isOtherSellerSale } from './live-sales.js';
 import { readPushOrigin } from './push-origin.js';
 import { calendarChip } from './calendar';
 import { readDeviceProfile, saveDeviceProfile, clearDeviceProfile } from './device-profile';
+import {useBadges,BadgeCollection,BadgeDialog} from './Badges';
 import {useGoalAchievements,GoalAchievementDialog} from './GoalAchievement';
 import { GoalForm, GoalsPanel } from './Goals';
 import { AutoSaveProvider, useAutoSaveRegistry } from './AutoSave';
@@ -471,6 +472,8 @@ function AppContent() {
   const [installError,setInstallError]=useState('');
   const [themeModal,setThemeModal]=useState(false);
   const [goalModal,setGoalModal]=useState(null);
+  const [badgesOpen,setBadgesOpen]=useState(false);
+  useEffect(()=>setBadgesOpen(false),[session?.storeId,session?.sellerId]);
   const [todayDetail,setTodayDetail]=useState(null);
   const [goalState,setGoalState]=useState({owner:'',...goalData(null),loading:false,error:''});
   const [summaryState,setSummaryState]=useState({key:'',data:null,loading:false,error:''});
@@ -533,7 +536,8 @@ function AppContent() {
   const summaryKey=owner?JSON.stringify([owner,cloudDay]):'',summaryKeyRef=useRef(summaryKey);summaryKeyRef.current=summaryKey;
   const currentGoals=goalState.owner===owner?goalState.goals:null;
   const currentSummary=summaryState.key===summaryKey?summaryState.data:null;
-  const achievement=useGoalAchievements({enabled:CLOUD&&authReady&&!!session&&!!activeDepartmentId&&connection==='live',canPresent:!startupGateActive&&!startupWizardActive&&!adminModal&&!sessionModal&&!goalModal&&!notificationsModal&&!themeModal&&!installOpen&&!todayDetail,storeId:session?.storeId,sellerId:session?.sellerId,departmentId:activeDepartmentId,day:cloudDay,owner,salesSignal:liveSnapshot?.sales,goalsSignal:currentGoals,notificationsEnabled:displayedEnabled===true});
+  const achievement=useGoalAchievements({enabled:CLOUD&&authReady&&!!session&&!!activeDepartmentId&&connection==='live',canPresent:!badgesOpen&&!startupGateActive&&!startupWizardActive&&!adminModal&&!sessionModal&&!goalModal&&!notificationsModal&&!themeModal&&!installOpen&&!todayDetail,storeId:session?.storeId,sellerId:session?.sellerId,departmentId:activeDepartmentId,day:cloudDay,owner,salesSignal:liveSnapshot?.sales,goalsSignal:currentGoals,notificationsEnabled:displayedEnabled===true});
+  const badges=useBadges({enabled:CLOUD&&authReady&&!!session&&connection==='live',owner,signal:liveSnapshot?.sales,goalsSignal:currentGoals,day:cloudDay,canPresent:!badgesOpen&&!achievement.event&&!startupGateActive&&!startupWizardActive&&!adminModal&&!sessionModal&&!goalModal&&!notificationsModal&&!themeModal&&!installOpen&&!todayDetail});
   // Les nombres incluent aussitôt les ventes en cours, signalées comme telles.
   // L'identifiant du commit élimine toute double comptabilisation dès que
   // l'instantané Firestore arrive, même avant la réponse HTTP.
@@ -1186,7 +1190,7 @@ function AppContent() {
   // temporaire effacerait à tort le magasin d'administration mémorisé.
   const adminDialog=adminModal&&data&&<Admin onClose={()=>setAdminModal(false)} data={data} session={session} onChanged={()=>{void refresh();void loadGoals();queueSummary();}}/>;
   const sessionDialog=sessionModal&&data&&<Modal title={CLOUD?'Mon profil':'Changer d’espace'} subtitle={CLOUD?'Votre espace sur cet appareil.':'Sélectionnez votre magasin, votre département et votre profil vendeur.'} onClose={()=>setSessionModal(false)}>
-    {CLOUD?<><div className="account-profile"><Avatar name={seller?.name} id={seller?.id}/><div><strong>{seller?.name||'Votre profil'}</strong><span>{store?.name||'Votre magasin'}{department?` · ${department.name}`:''}</span></div></div><p className="account-help">Votre session reste ouverte lorsque vous fermez l’application. Après déconnexion, votre PIN sera demandé pour revenir.</p><button type="button" className="outline-button account-logout" onClick={()=>logoutSeller()}>Se déconnecter</button></>:<SessionForm data={data} initialSession={session} modal onSubmit={selectSession}/>}
+    {CLOUD?<><div className="account-profile"><Avatar name={seller?.name} id={seller?.id}/><div><strong>{seller?.name||'Votre profil'}</strong><span>{store?.name||'Votre magasin'}{department?` · ${department.name}`:''}</span></div></div><p className="account-help">Votre session reste ouverte lorsque vous fermez l’application. Après déconnexion, votre PIN sera demandé pour revenir.</p><button type="button" className="outline-button profile-badges-button" onClick={()=>{setSessionModal(false);setBadgesOpen(true);void badges.refresh();}}><Trophy size={18}/> Mes badges</button><button type="button" className="outline-button account-logout" onClick={()=>logoutSeller()}>Se déconnecter</button></>:<SessionForm data={data} initialSession={session} modal onSubmit={selectSession}/>}
   </Modal>;
   // Questions facultatives du parcours de lancement : une seule par écran.
   const permissionsStep=startupStep==='notifications'?<div className="startup-step">
@@ -1230,6 +1234,8 @@ function AppContent() {
     </div>
     <MobileNav onNavigate={navigate} active={activeNav}/>
     {sessionDialog}
+    {badgesOpen&&session&&<BadgeCollection key={owner} awards={badges.awards} total={badges.total} startedAt={badges.startedAt} loading={badges.loading} error={badges.error} onRetry={badges.refresh} onClose={()=>setBadgesOpen(false)}/>}
+    {badges.award&&!achievement.event&&<BadgeDialog key={`${owner}:${badges.award.id}`} award={badges.award} onClose={badges.close} onPresented={badges.presented} celebrate/>}
     {todayDetail&&session&&stats&&<TodayDetails scope={todayDetail} stats={stats} services={data.services} date={data.today} department={department} offline={connection==='offline'} onClose={()=>setTodayDetail(null)}/>}
     {achievement.event&&<GoalAchievementDialog key={achievement.event.id} event={achievement.event} onClose={achievement.close}/>}
     {goalModal&&session&&currentGoals&&<Modal title="Mes objectifs" subtitle="Choisissez un service et sa cible de référence." onClose={closeGoalModal}><GoalForm services={data.services} goals={currentGoals} workdays={goalState.workdays} date={data.today} initialServiceId={goalModal.serviceId} initialPeriod={goalModal.period} onSave={savePersonalGoals} onCancel={closeGoalModal} disabled={connection==='offline'}/></Modal>}

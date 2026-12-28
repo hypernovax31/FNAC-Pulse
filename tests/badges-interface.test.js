@@ -1,0 +1,54 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import React from 'react';
+import TestRenderer from 'react-test-renderer';
+import {build} from 'esbuild';
+import {BADGES} from '../src/badges.js';
+const require=createRequire(import.meta.url),{act}=TestRenderer;
+const bundled=await build({entryPoints:['src/Badges.jsx'],bundle:true,platform:'node',format:'cjs',write:false,external:['react','lucide-react'],plugins:[{name:'badges-mock',setup(b){
+ b.onResolve({filter:/^\.\/api$/},()=>({path:'api',namespace:'fake'}));b.onLoad({filter:/^api$/,namespace:'fake'},()=>({contents:'export const api=(...args)=>globalThis.__badgeApi(...args);'}));
+ b.onResolve({filter:/^\.\/Admin$/},()=>({path:'modal',namespace:'fake'}));b.onLoad({filter:/^modal$/,namespace:'fake'},()=>({contents:`import React from 'react';export function Modal({title,children,onClose}){return React.createElement('section',{'aria-label':title},React.createElement('button',{onClick:onClose},'Fermer'),children)}`}));
+}}],logLevel:'silent'});
+const mod={exports:{}};new Function('module','exports','require',bundled.outputFiles[0].text)(mod,mod.exports,require);
+const {Medal,BadgeCollection,BadgeDialog,useBadges}=mod.exports;
+const text=n=>typeof n==='string'?n:!n?'':Array.isArray(n)?n.map(text).join(''):text(n.children);
+const award={id:'first',obtainedAt:'2026-10-26T10:05:30Z',validatedAt:'2026-10-26T10:05:40Z',sellerName:'Florent',storeName:'Fnac Bordeaux Lac',sellerId:1,storeId:'A'};
+
+test('Médaillon : recto, gravure personnalisée, glissement 360° et rotation clavier',async()=>{
+ let tree;
+ try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(Medal,{badge:BADGES[0],award}));});
+  assert.match(text(tree.toJSON()),/Florent/);assert.match(text(tree.toJSON()),/Fnac Bordeaux Lac/);assert.match(text(tree.toJSON()),/11:05:30/);
+  const stage=()=>tree.root.findByProps({className:'medal-stage'}),object=()=>tree.root.findAll(n=>String(n.props.className||'').startsWith('medal-object'))[0];
+  await act(async()=>stage().props.onPointerDown({clientX:0,pointerId:1,currentTarget:{setPointerCapture(){}}}));
+  await act(async()=>stage().props.onPointerMove({clientX:300}));assert.equal(object().props.style.transform,'rotateY(360deg)');
+  await act(async()=>stage().props.onPointerUp());
+  await act(async()=>stage().props.onKeyDown({key:'ArrowRight',preventDefault(){}}));assert.equal(object().props.style.transform,'rotateY(390deg)');
+  assert.equal(tree.root.findAllByProps({className:'medal-edge'}).length,48);
+ }finally{if(tree)await act(async()=>tree.unmount())}
+});
+test('Collection : 14 médaillons, badges verrouillés et accès aux gravures des acquis',async()=>{
+ let tree;
+ try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}));});
+  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,14);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
+  await act(async()=>tiles[0].props.onClick());assert.match(text(tree.toJSON()),/Florent/);
+ }finally{if(tree)await act(async()=>tree.unmount())}
+});
+test('Obtention : file successive, attendre les modales, déduplication et isolation après changement de profil',async()=>{
+ const keys=['window','document','localStorage','__badgeApi'],old=new Map(keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])),stored=new Map(),listeners=new Map();let tree,active;
+ const put=(k,v)=>Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
+ put('window',{addEventListener(){},removeEventListener(){}});put('document',{visibilityState:'visible',addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)});put('localStorage',{getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v)});
+ const awards=[award,{...award,id:'speed'}];put('__badgeApi',async()=>({awards,total:2}));
+ function Harness(p){active=useBadges(p);return active.award?React.createElement(BadgeDialog,{award:active.award,onClose:active.close,onPresented:active.presented}):null}
+ const props={enabled:true,owner:'A:1',day:'2026-10-26'};
+ try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(Harness,{...props,canPresent:false}));});assert.equal(tree.toJSON(),null);assert.equal(stored.size,0);
+  await act(async()=>tree.update(React.createElement(Harness,{...props,canPresent:true})));assert.match(text(tree.toJSON()),/Clap de départ/);assert.equal(stored.size,1);
+  await act(async()=>active.close());assert.match(text(tree.toJSON()),/Vitesse Lumière/);assert.equal(stored.size,2);
+  await act(async()=>active.close());assert.equal(tree.toJSON(),null);
+  await act(async()=>listeners.get('visibilitychange')());assert.equal(tree.toJSON(),null);
+  put('__badgeApi',async()=>({awards:[],total:0}));await act(async()=>tree.update(React.createElement(Harness,{...props,owner:'B:2'})));assert.equal(tree.toJSON(),null);assert.equal(active.awards.length,0);
+ }finally{if(tree)await act(async()=>tree.unmount());for(const [k,v] of old)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k]}
+});

@@ -2817,3 +2817,24 @@ test('Objectifs simultanés : une annonce et un push distincts pour chacun des s
  assert.deepEqual(sent.map(x=>x.sale.serviceId).sort((a,b)=>a-b),[1,4,5]);
  await call();await worker.queue({messages:queued.map(makeMessage)},env);assert.equal(sent.length,3,'aucun renvoi des objectifs déjà notifiés');
 });
+
+test('Badges privés : validation serveur, gravure, simultanéité, période de lancement et annulation',async()=>{
+ const db=new MemoryDb(),store=LEGACY_STORE_ID,identities=new Map([['one',{sub:'badge-owner-1',role:'seller',storeId:store,sellerId:1,sellerKey:'s1',accessVersion:'v1'}],['two',{sub:'badge-owner-2',role:'seller',storeId:store,sellerId:2,sellerKey:'s2',accessVersion:'v2'}]]);
+ const worker=createWorker({createDb:()=>db,verifyIdToken:async(_e,t)=>{if(!identities.has(t))throw Error();return identities.get(t)}}),env={FIREBASE_PROJECT_ID:'demo-fnac'},ctx={waitUntil(p){p.catch(()=>{})}};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ const startedAt=Date.now()-60000,day=parisToday();
+ await db.commit([db.write('pulseBadgeConfig/launch',{startedAt})]);
+ for(const [token,claims] of identities)await db.commit([db.write(`pulseAccess/${claims.sub}`,{active:true,storeId:store,sellerId:claims.sellerId,version:claims.accessVersion})]);
+ const makeSale=(id,seconds,sellerId=1)=>({id,storeId:store,sellerId,serviceId:1,departmentId:'tech',businessDate:day,source:'sale',createdAt:new Date(startedAt+seconds*1000).toISOString()});
+ await db.commit([db.write(`pulseStores/${store}/sales/badge-new-sale-1`,makeSale('badge-new-sale-1',10)),db.write(`pulseStores/${store}/sales/badge-new-sale-2`,makeSale('badge-new-sale-2',15)),db.write(`pulseStores/${store}/sales/badge-old-sale-1`,makeSale('badge-old-sale-1',-100))]);
+ const call=async(token,body={})=>{const r=await worker.fetch(new Request('https://worker.test/api/badges/check',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify(body)}),env,ctx);return {status:r.status,body:await r.json()};};
+ assert.equal((await call('unknown')).status,401);
+ const [a,b]=await Promise.all([call('one'),call('one')]);assert.equal(a.status,200);assert.equal(b.status,200);
+ assert.equal(a.body.total,2);assert.deepEqual(a.body.awards.map(x=>x.id).sort(),['first','speed']);
+ assert(a.body.awards.every(x=>x.sellerName==='Morgan'&&x.storeId===store&&x.storeName&&Number.isFinite(Date.parse(x.obtainedAt))));
+ assert(!JSON.stringify(a.body).includes('workdays'));assert(!JSON.stringify(a.body).includes('goals'));
+ const other=await call('two',{sellerId:1,storeId:'other',awards:a.body.awards});assert.equal(other.status,200);assert.equal(other.body.total,0);assert.equal(other.body.awards.length,0);
+ const again=await call('one');assert.deepEqual(again.body.awards,a.body.awards);
+ const cancelled=await db.get(`pulseStores/${store}/sales/badge-new-sale-2`);await db.commit([db.write(cancelled.name,{...cancelled.data,deletedAt:new Date().toISOString()})]);
+ const after=await call('one');assert.equal(after.body.total,1);assert.equal(after.body.awards.length,2,'souvenirs validés conservés, cumul corrigé');
+});
