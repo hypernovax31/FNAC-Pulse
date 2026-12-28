@@ -20,6 +20,7 @@ import { departmentsForStore, sellerDepartmentId, sellersForDepartment } from '.
 import { cleanSellerName, sameSellerName, validSellerName } from './seller-registration.js';
 import { serviceIconKey } from './service-icons';
 import { THEME_KEY, readTheme, applyTheme } from './theme';
+import {saleTapFeedback} from './sale-feedback';
 import { createStartupSound, soundEnabled as readSoundEnabled, saveSound, needsStartupTouch, SOUND_KEY, STARTUP_SOUND_KEY } from './startup-sound';
 import { StartupGate } from './StartupGate';
 import { readLocationPermission, startupPushPending, setStartupPushPending } from './startup-permissions.js';
@@ -1028,6 +1029,7 @@ function AppContent() {
       requestId,clientId:clientId.current,originTokenId:CLOUD?(readPushOrigin()||''):'',generation};
     const body={...session,serviceId:record.serviceId,requestId,clientId:record.clientId,
       ...(CLOUD?{originTokenId:record.originTokenId,expectedGeneration:record.generation,expectedDepartmentId:record.departmentId,expectedDate:record.day}:{})};
+    saleTapFeedback({sound:soundEnabledRef.current});
     pendingRef.current.add(pendingKey);setPending(p=>({...p,[pendingKey]:true}));
     if(CLOUD) {
       // Persister avant l'envoi : après interruption, le bouton reprend le même

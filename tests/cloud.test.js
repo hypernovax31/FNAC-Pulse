@@ -83,7 +83,7 @@ test('Cloud : PIN, isolation, corrections, administration et notifications en fi
   assert.equal((await req('/api/admin/services/order','POST',{storeId:store,serviceIds:orderedIds})).status,401);
   assert.equal((await req('/api/admin/services/order','POST',{storeId:store,serviceIds:orderedIds.slice(1)},'admin-token')).status,400);
   assert.equal((await req('/api/admin/services/order','POST',{storeId:store,serviceIds:orderedIds},'admin-token')).status,200);
-  assert.equal((await req(`/api/bootstrap?storeId=${store}`)).body.services[0].id,5);
+  assert.equal((await req(`/api/bootstrap?storeId=${store}`)).body.services[0].id,orderedIds[0]);
   assert.equal((await req(`/api/bootstrap?storeId=${other}`)).body.services[0].id,1);
   assert.equal((await req(`/api/admin/counts?storeId=${other}&sellerId=1`,'GET',undefined,'admin-token')).status,400);
   const proof=await pinProof('demo-fnac',store,1,'73628519');

@@ -93,7 +93,7 @@ test('API Fnac Pulse : saisie, isolation, administration, push et persistance',a
     assert.equal((await request('/api/admin/entities/sellers','POST',{name:name.toLowerCase(),storeId:other.id,departmentId:'tech',workdays:[1,2,3,4,5]},token)).status,409);
     const ids=first.value.services.map(x=>x.id);[ids[0],ids[4]]=[ids[4],ids[0]];
     assert.equal((await request('/api/admin/services/order','POST',{storeId:store.id,serviceIds:ids},token)).status,200);
-    assert.equal((await request(`/api/bootstrap?storeId=${store.id}`)).value.services[0].id,5);
+    assert.equal((await request(`/api/bootstrap?storeId=${store.id}`)).value.services[0].id,ids[0]);
     assert.equal((await request(`/api/bootstrap?storeId=${other.id}`)).value.services[0].id,1);
     assert.equal((await request('/api/admin/adjust','POST',{storeId:store.id,sellerId:s1,serviceId:service,count:3},token)).status,200);
     assert.equal((await request('/api/admin/adjust','POST',{storeId:store.id,sellerId:s1,serviceId:service,count:-1},token)).status,400);
