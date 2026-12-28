@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useId,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {Award,Zap,Landmark,Cpu,PartyPopper,Utensils,Target,Trophy,Flame,Wrench,Turtle,Clapperboard,Share2,Lock} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
@@ -73,19 +73,34 @@ export function BadgeDialog({award,onClose,celebrate=false,onPresented}){
  </Modal>;
 }
 export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
- const [selected,setSelected]=useState(null),earned=new Map(awards.map(a=>[a.id,a]));
+ const [selected,setSelected]=useState(null),earned=new Map(awards.map(a=>[a.id,a])),collection=useRef(null),scrollPosition=useRef(0),lastTile=useRef(null);
+ useLayoutEffect(()=>{
+  if(selected||!collection.current)return;
+  const scroller=collection.current.closest('.modal-content');
+  // Restaurer avant le premier affichage, sans que le focus clavier ne déplace la liste.
+  if(scroller)scroller.scrollTop=scrollPosition.current;
+  if(lastTile.current){
+   const focus=()=>collection.current?.querySelector(`[data-badge-id="${lastTile.current}"]`)?.focus({preventScroll:true});
+   // Le clic sur le fond de modale termine son action native après le rendu.
+   if(globalThis.requestAnimationFrame){const frame=requestAnimationFrame(focus);return ()=>cancelAnimationFrame(frame);}
+   focus();
+  }
+ },[selected]);
+ const examine=(award,event)=>{scrollPosition.current=event?.currentTarget?.closest?.('.modal-content')?.scrollTop||0;lastTile.current=award.id;setSelected(award);};
  if(selected)return <BadgeDialog award={selected} onClose={()=>setSelected(null)}/>;
  return <Modal title="Mes badges" subtitle="Vos réalisations, gravées dans le métal." onClose={onClose} wide>
+  <div ref={collection} className="badge-collection">
   <div className="badge-rank"><Award size={25}/><div><strong>{badgeRank(awards.length)}</strong><span>{awards.length} / {BADGES.length} médaillons · {total} vente{total>1?'s':''} comptabilisée{total>1?'s':''}</span></div></div>
 
   {loading&&<p role="status">Actualisation de la collection…</p>}
   {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={onRetry}>Réessayer</button></p>}
   <div className="badge-collection-grid">{BADGES.map(b=>{
    const award=earned.get(b.id);
-   return <button type="button" key={b.id} className={`badge-tile${award?' is-earned':''}`} disabled={!award} onClick={()=>setSelected(award)} aria-label={`${b.name} — ${award?'obtenu, examiner le médaillon':'verrouillé'}`}>
+   return <button type="button" key={b.id} className={`badge-tile${award?' is-earned':''}`} disabled={!award} data-badge-id={b.id} onClick={event=>examine(award,event)} aria-label={`${b.name} — ${award?'obtenu, examiner le médaillon':'verrouillé'}`}>
     <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong><small>{b.rule}</small><span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
    </button>;
   })}</div>
+  </div>
  </Modal>;
 }
 function seenKey(owner,id){return `fnac-pulse-badge-seen:${owner}:${id}`;}

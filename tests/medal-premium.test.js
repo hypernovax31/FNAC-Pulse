@@ -50,3 +50,9 @@ test('Interface épurée : labels demandés, aucun bouton recto/verso, partage e
  assert.match(css,/\.medal-back\{transform:rotateY\(180deg\) translateZ\(6px\)\}/);
  assert.match(css,/\.medal-face\{[^}]*translateZ\(6px\)/);
 });
+
+test('Partage rectangulaire : lignes lisibles et aucun mot long tronqué',async()=>{
+ const {BADGE_SHARE_SIZE,shieldTextLines}=await import('../src/badge-share.js');assert.deepEqual(BADGE_SHARE_SIZE,{width:1200,height:1600});
+ const c={measureText:t=>({width:t.length*10})};const text='Saint-Quentin-en-Yvelines';const lines=shieldTextLines(c,text,100);assert.equal(lines.join(''),text);assert(lines.every(line=>c.measureText(line).width<=100));
+ const source=fs.readFileSync(new URL('../src/badge-share.js',import.meta.url),'utf8');assert(source.includes('rounded(c,32,32,1136,1536'));assert(source.includes("badge.rule,981,48"));assert(source.includes("date,1360,48"));
+});

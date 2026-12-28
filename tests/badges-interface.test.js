@@ -52,3 +52,18 @@ test('Obtention : file successive, attendre les modales, déduplication et isola
   put('__badgeApi',async()=>({awards:[],total:0}));await act(async()=>tree.update(React.createElement(Harness,{...props,owner:'B:2'})));assert.equal(tree.toJSON(),null);assert.equal(active.awards.length,0);
  }finally{if(tree)await act(async()=>tree.unmount());for(const [k,v] of old)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k]}
 });
+
+test('Collection : mémoriser le défilement pendant un détail, remettre à zéro après une sortie',async()=>{
+ let tree,focusOptions;const scroller={scrollTop:0},node={closest:()=>scroller,querySelector:()=>({focus:options=>{focusOptions=options}})};
+ const render=()=>TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}),{createNodeMock:el=>el.props.className==='badge-collection'?node:null});
+ try{
+  await act(async()=>{tree=render()});assert.equal(scroller.scrollTop,0);scroller.scrollTop=640;
+  const tile=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'))[0];
+  await act(async()=>tile.props.onClick({currentTarget:{closest:()=>scroller}}));
+  assert(tree.root.findByType(BadgeDialog));scroller.scrollTop=0;
+  await act(async()=>tree.root.findByType(BadgeDialog).props.onClose());
+  assert.equal(scroller.scrollTop,640);assert.deepEqual(focusOptions,{preventScroll:true});
+  await act(async()=>tree.unmount());scroller.scrollTop=640;
+  await act(async()=>{tree=render()});assert.equal(scroller.scrollTop,0,'réouverture de la collection = nouvelle visite');
+ }finally{if(tree)await act(async()=>tree.unmount())}
+});
