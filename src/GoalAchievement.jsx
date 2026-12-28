@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {animateGoalSpring,reducedCelebrationMotion} from './goal-celebration.js';
 import {Trophy} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
@@ -69,10 +70,23 @@ export function useGoalAchievements({enabled,storeId,sellerId,departmentId,day,o
 }
 
 export function GoalAchievementDialog({event,onClose}) {
-  const close=useRef(onClose);close.current=onClose;
+  const close=useRef(onClose),celebration=useRef(null),canvas=useRef(null);close.current=onClose;
+  useEffect(()=>{
+    if(reducedCelebrationMotion())return;
+    let cancelled=false,burst;
+    const stopSpring=animateGoalSpring(celebration.current);
+    if(canvas.current)import('canvas-confetti').then(module=>{
+      if(cancelled||!canvas.current||reducedCelebrationMotion())return;
+      const confetti=module.default||module;
+      burst=confetti.create(canvas.current,{resize:true,useWorker:false,disableForReducedMotion:true});
+      void burst({particleCount:95,spread:90,startVelocity:36,gravity:1.05,ticks:160,origin:{x:.5,y:.32},colors:['#f5c518','#95d5a4','#ffffff','#60b8ca'],disableForReducedMotion:true});
+    }).catch(()=>{});
+    return ()=>{cancelled=true;stopSpring();burst?.reset();};
+  },[event.id]);
   useEffect(()=>{const timer=setTimeout(()=>close.current(),5000);return ()=>clearTimeout(timer);},[event.id]);
   return <Modal title="Objectif atteint !" onClose={onClose}>
-    <div className="goal-achievement-celebration"><span className="goal-achievement-trophy" aria-hidden="true"><Trophy size={34}/></span><p role="status">{achievementMessage(event.serviceName,event.sellerName)}</p><span>Bravo pour cette belle réussite !</span></div>
+    <canvas ref={canvas} className="goal-confetti-canvas" aria-hidden="true"/>
+    <div ref={celebration} className="goal-achievement-celebration"><span className="goal-achievement-trophy" aria-hidden="true"><Trophy size={34}/></span><p role="status">{achievementMessage(event.serviceName,event.sellerName)}</p><span>Bravo pour cette belle réussite !</span></div>
     <button type="button" className="primary-button full-button" onClick={onClose}>Continuer</button>
   </Modal>;
 }

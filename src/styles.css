@@ -1886,7 +1886,7 @@ p,h1,h2,h3 { margin:0; }
 }
 .service-card.is-sale-confirmed .service-add-label svg { width:16px; height:16px; flex-shrink:0; }
 
-/* Félicitations : une annonce courte, sans confettis ni blocage durable. */
+/* Félicitations : une annonce courte, confettis courts et rebond sans blocage durable. */
 .goal-achievement-celebration { display:flex; flex-direction:column; align-items:center; gap:18px; padding:18px 6px 28px; text-align:center; }
 .goal-achievement-trophy { width:76px; height:76px; display:grid; place-items:center; background:#fff2bf; color:#8b6810; border:1px solid #e5ca72; border-radius:50%; animation:goal-achievement-enter 500ms ease-out; }
 .goal-achievement-celebration p { font-size:21px; font-weight:750; line-height:1.5; color:#30382c; }
@@ -1919,3 +1919,6 @@ p,h1,h2,h3 { margin:0; }
 
 /* Équivalents éditables : même largeur, contraste des champs conservé. */
 .goal-preview-grid .goal-equivalent-input { width:100%; min-width:0; min-height:44px; margin-top:5px; padding:8px; text-align:center; font-size:18px; font-weight:750; font-variant-numeric:tabular-nums; }
+
+.goal-confetti-canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:3000; }
+@media (prefers-reduced-motion:reduce) { .goal-confetti-canvas { display:none; } }
