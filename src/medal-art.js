@@ -66,20 +66,26 @@ export function engravingCanvas(badge,award,back=false,size=1024){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;const c=canvas.getContext('2d');if(!c)throw Error('Dessin du médaillon indisponible.');
  c.fillStyle='#000';c.fillRect(0,0,size,size);c.scale(size/1024,size/1024);c.fillStyle=c.strokeStyle='#fff';c.textAlign='center';c.textBaseline='middle';
  const label=(text,y,width,font,weight=600)=>{fit(c,String(text),width,font,weight);c.fillText(String(text),512,y);};
- label(back?badge.name:'FNAC PULSE',220,640,back?34:38,600);
+ const block=(text,y,width,size,maxLines=2,weight=700)=>{
+  let lines;do{c.font=`${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;lines=wrapMedalText(c,text,width);if(lines.length<=maxLines)break;size-=2;}while(size>24);
+  lines.forEach((line,i)=>label(line,y+(i-(lines.length-1)/2)*(size+9),width,size,weight));
+ };
  if(!back){
-  paintEmblem(c,badge,512,392,250);
-  c.font='600 60px sans-serif';const lines=wrapMedalText(c,badge.name,580);
-  lines.forEach((line,i)=>label(line,620+(i-(lines.length-1)/2)*66,640,60));
-  label(badge.short||'RÉUSSITE VALIDÉE',745,660,30,500);
-  if(badge.edition)label(badge.edition,805,600,27,500);
+  label('FNAC PULSE',205,620,46,700);
+  paintEmblem(c,badge,512,365,215);
+  block(badge.name,575,690,80,2);
+  block(badge.short||'RÉUSSITE VALIDÉE',730,710,44,2,700);
+  if(badge.edition)label(badge.edition,825,610,40,650);
  }else{
   const {date,time}=medalDate(award);
-  label(award.sellerName||'Votre réussite',394,590,92,600);
-  let storeSize=44,lines;do{c.font=`500 ${storeSize}px sans-serif`;lines=wrapMedalText(c,award.storeName||'Votre magasin',560);if(lines.length<=2)break;storeSize-=2;}while(storeSize>22);
-  lines.forEach((line,i)=>label(line,505+(i-(lines.length-1)/2)*(storeSize+8),570,storeSize,500));
-  c.lineWidth=1.8;c.beginPath();c.moveTo(430,590);c.lineTo(594,590);c.stroke();
-  label(date,651,600,43,500);label(time,715,460,41,500);if(badge.edition)label(badge.edition,770,620,27,500);label('HEURE DE PARIS',825,400,24,500);
+  block(badge.name,217,650,48,2);
+  label(award.sellerName||'Votre réussite',371,710,116,750);
+  block(award.storeName||'Votre magasin',490,710,61,2,650);
+  c.lineWidth=2;c.beginPath();c.moveTo(430,582);c.lineTo(594,582);c.stroke();
+  label(date,640,740,59,650);
+  label(time,718,600,62,700);
+  if(badge.edition)label(badge.edition,790,670,40,650);
+  label('HEURE DE PARIS',badge.edition?846:813,510,32,650);
  }
  return canvas;
 }

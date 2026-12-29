@@ -33,8 +33,8 @@ void main(){
  vec3 reflected=reflect(direction,n);vec3 world=rotation*reflected;
  float fresnel=pow(1.-max(0.,dot(n,-direction)),5.);vec3 specular=mix(metal,vec3(.98),fresnel);
  vec3 color=specular*studio(world,.10+engraving*.055);
- color*=1.-ring*.24*face;color*=1.-engraving*.62;
- color+=metal*.07*engraving;
+ color*=1.-ring*.24*face;color*=1.-engraving*.90;
+ color+=metal*.012*engraving;
  float grain=fract(sin(dot(floor(p.xy*1700.),vec2(12.9898,78.233)))*43758.5453)-.5;color+=grain*.012;
  color=color/(color+vec3(.72));color=pow(color,vec3(.82));
  float alpha=1.-smoothstep(.999,1.004,radial);gl_FragColor=vec4(color,alpha);
