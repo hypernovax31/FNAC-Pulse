@@ -45,12 +45,12 @@ export function paintBadgeShield(badge,award){
  // Motif de l'obtention indépendant du badge : 48 px, lisible même sur téléphone.
  rounded(c,105,830,990,244,20,'#ffffff08','#c6ae724d',2);
  centered(c,'OBJECTIF ACCOMPLI',875,28,910,'#ceb98d',600);
- textBlock(c,badge.rule,981,48,910,3,'#fff8e9',500);
+ textBlock(c,(badge.podium?`${award.rank===1?'1er':`${award.rank}e`}${award.tied?' ex æquo':''} · ${award.score} ventes · ${award.departmentName}`:badge.rule),981,48,910,3,'#fff8e9',500);
  centered(c,award.sellerName||'Votre réussite',1146,72,960,'#fff7e8',650);
  textBlock(c,award.storeName||'Votre magasin',1250,50,960,3,'#eee5d1',500);
  const {date,time}=medalDate(award);
  centered(c,date,1360,48,960,'#f6ecd7',500);
- centered(c,`${time} · Heure de Paris`,1424,44,960,'#e1d6bd',500);
+ centered(c,`${time} · ${award.timeZone?'Heure du magasin':'Heure de Paris'}`,1424,44,960,'#e1d6bd',500);
  centered(c,'RÉALISATION VALIDÉE',1492,28,960,'#bfae89',500);
  return canvas;
 }

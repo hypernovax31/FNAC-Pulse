@@ -28,4 +28,5 @@ max_retries = 8
 [triggers]
 # Notifications : toutes les deux minutes. Annuaire Fnac : chaque lundi à
 # 06:00 UTC, silencieusement. En cas de refus, conserver la dernière liste.
-crons = ["*/2 * * * *", "0 6 * * 1"]
+# Podiums à 19 h locale : métropole été/hiver et fuseaux ultramarins.
+crons = ["*/2 * * * *", "0 6 * * 1", "0 8,15,16,17,18,19,22,23 * * SAT", "0 5 * * SUN"]

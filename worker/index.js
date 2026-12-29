@@ -8,6 +8,7 @@ import { validGoalValues, validWorkdays, normalizeWorkdays, goalTargets } from '
 import { updateGoalEntry } from '../src/goal-policy.js';
 import { achievementMessage,reachedDailyGoals } from '../src/goal-achievement.js';
 import {updateBadgeProgress,LEGACY_BADGE_IDS} from '../src/badges.js';
+import {podiumLaunch,enqueuePodium,schedulePodiums,processPodium} from './podium.js';
 import {scheduleHistory} from '../src/badge-calendar.js';
 import { saleMessage } from '../src/sale-message.js';
 import { departmentsForStore, sellerDepartmentId, saleDepartmentId, TECH_DEPARTMENT_ID } from '../src/departments.js';
@@ -2063,6 +2064,13 @@ export function createWorker(deps={}) {
     }
   }
   async function consume(env,db,msg) {
+    if(msg.body?.kind==='weekly-podium'){
+      const {jobId}=msg.body;if(typeof jobId!=='string'||jobId.length>120||!/^[a-zA-Z0-9_-]+--[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(jobId)){msg.ack();return;}
+      try{const result=await processPodium(db,jobId,{now:Date.now(),ownerUid:sellerUid});
+        if(result.wait){msg.retry({delaySeconds:Math.max(1,result.wait)});return;}
+        if(!result.done){await env.PULSE_QUEUE.sendBatch([{body:{kind:'weekly-podium',jobId}}]);}msg.ack();
+      }catch(e){console.warn('PULSE_WEEKLY_PODIUM',e?.code||e?.name||'error');msg.retry({delaySeconds:10});}return;
+    }
     if(msg.body?.kind==='goal-check') {
       const {storeId,departmentId}=msg.body;
       if(!STORE_ID.test(storeId||'')||!STORE_ID.test(departmentId||'')){msg.ack();return;}
@@ -2172,9 +2180,12 @@ export function createWorker(deps={}) {
       msg.retry();
     }
   }
-  async function checkBadges(req,env,db) {
+  async function checkBadges(req,env,db,ctx) {
     const s=await seller(req,env,db),storeId=s.claims.storeId,sellerId=Number(s.claims.sellerId);
     const person=sellerBy(s.catalog,sellerId,storeId),departmentId=sellerDepartmentId(person);
+    await podiumLaunch(db,Date.now());
+    ctx?.waitUntil(enqueuePodium(db,env,s.catalog,storeId,Date.now()).catch(e=>console.warn('PULSE_PODIUM_RECOVERY',e?.name||'error')));
+    const podiumCollection=await db.get(`pulsePodiumCollections/${await sellerUid(storeId,sellerId)}`);
     const launchPath='pulseBadgeConfig/launch';let launch=await db.get(launchPath);
     if(!launch){
       try{await db.commit([db.write(launchPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}
@@ -2197,7 +2208,8 @@ export function createWorker(deps={}) {
       }
       if(!complete)fail(503,'Progression des badges temporairement indisponible. Vos ventes restent enregistrées.');
       const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,rewardPolicyAt:policy.data.startedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
-      const result={awards:Object.values(state.awards).filter(a=>body.catalogVersion===2||LEGACY_BADGE_IDS.includes(a.id)),total:state.total,startedAt:new Date(startedAt).toISOString()};
+      Object.assign(state.awards,podiumCollection?.data.awards||{});
+      const result={awards:Object.values(state.awards).filter(a=>(body.catalogVersion>=3||(body.catalogVersion===2&&!a.badgeId?.startsWith('podium-'))||LEGACY_BADGE_IDS.includes(a.id))),total:state.total,startedAt:new Date(startedAt).toISOString()};
       if(prior&&JSON.stringify(state)===JSON.stringify(prior.data))return result;
       try{
         await db.commit([...saleAuthorizationChecks(db,s),db.verify(salesMarkerPath(storeId),precondition(marker)),db.verify(guardPath(storeId),precondition(guard)),db.verify(`pulseGoals/${await sellerUid(storeId,sellerId)}`,precondition(goalDoc)),db.write(path,state,precondition(prior))]);return result;
@@ -2207,7 +2219,7 @@ export function createWorker(deps={}) {
   }
   async function routes(req,env,ctx) {
     const db=createDb(env),url=new URL(req.url),path=url.pathname,method=req.method;
-    if(method==='POST'&&path==='/api/badges/check')return checkBadges(req,env,db);
+    if(method==='POST'&&path==='/api/badges/check')return checkBadges(req,env,db,ctx);
     if(method==='GET'&&path==='/api/health')return {ok:true};
     if(method==='GET'&&path==='/api/bootstrap')return publicCatalog((await catalog(db)).data,url.searchParams.get('storeId'));
     if(method==='POST'&&path==='/api/auth/login')return login(req,env,db,await readBody(req));
@@ -2324,11 +2336,15 @@ export function createWorker(deps={}) {
     },
     async scheduled(event,env,ctx) {
       const db=createDb(env);
+      if(['0 8,15,16,17,18,19,22,23 * * SAT','0 5 * * SUN'].includes(event.cron)){
+        ctx.waitUntil((async()=>{const c=await catalog(db);await schedulePodiums(db,env,c.data,event.scheduledTime||Date.now());})().catch(e=>console.warn('PULSE_PODIUM_SCHEDULE',e?.name||'error')));return;
+      }
       if(event.cron==='0 6 * * 1') {
         ctx.waitUntil(refreshDirectory(db).catch(e=>console.warn('PULSE_DIRECTORY_SYNC',e?.code||e?.name||'error')));
         return;
       }
       ctx.waitUntil((async()=>{
+        if(env.PULSE_QUEUE?.sendBatch)try{for(const status of ['pending','delivering']){const jobs=await db.query('pulsePodiumJobs','status','EQUAL',status,10);if(jobs.length)await env.PULSE_QUEUE.sendBatch(jobs.map(j=>({body:{kind:'weekly-podium',jobId:j.id}})));}}catch(e){console.warn('PULSE_PODIUM_RECOVERY',e?.name||'error');}
         // Une opération commencée survit à la fermeture du téléphone et aux
         // messages de file perdus. Le traitement reste borné par invocation.
         if(env.PULSE_QUEUE?.sendBatch)try {

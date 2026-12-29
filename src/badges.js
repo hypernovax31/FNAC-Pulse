@@ -34,6 +34,9 @@ export const BADGES=[
  {id:'attendance-quarter',name:'La médaille du Trimestre',rule:'Ouvrir la PWA chaque jour travaillé des 3 mois d’un trimestre civil.',short:'PRÉSENCE · TRIMESTRE',icon:'orbit',metal:'titanium',repeat:'quarter'},
  {id:'hour-sprinter',name:'Sprinteur de l’heure',rule:'Réaliser 5 ventes de services dans une fenêtre glissante de 60 minutes.',short:'5 VENTES · 60 MIN',icon:'stopwatch',metal:'cobalt'},
  {id:'hour-champion',name:'Champion de l’heure',rule:'Réaliser 10 ventes de services dans une fenêtre glissante de 60 minutes.',short:'10 VENTES · 60 MIN',icon:'crown-clock',metal:'obsidian'},
+ {id:'podium-1',name:'L’or du podium',rule:'Ta semaine brille au sommet : termine 1er de ton département au magasin, du lundi au samedi à 19 h, heure locale !',short:'1ER · PODIUM HEBDOMADAIRE',icon:'podium-gold',metal:'gold',repeat:'podium'},
+ {id:'podium-2',name:'L’argent du podium',rule:'Une semaine qui vaut de l’argent : termine 2e de ton département au magasin, du lundi au samedi à 19 h, heure locale !',short:'2E · PODIUM HEBDOMADAIRE',icon:'podium-silver',metal:'silver',repeat:'podium'},
+ {id:'podium-3',name:'Le bronze du podium',rule:'Une place sur le podium, ça se collectionne : termine 3e de ton département au magasin, du lundi au samedi à 19 h, heure locale !',short:'3E · PODIUM HEBDOMADAIRE',icon:'podium-bronze',metal:'bronze',repeat:'podium'},
 ];
 export const CUMUL_BADGE_IDS=['fifty','hundred','quarter-thousand','half-thousand'];
 const DESCRIPTIONS={
@@ -82,7 +85,7 @@ export function badgeForAward(award){
  const metals=['cobalt','rose','emerald','titanium','copper','obsidian','gold','silver'];
  const icons=['compass','sparkle','gem','sun','leaf','orbit','star','mountain'];
  const variant=Number(award.variant)||0;
- return {...model,id:award.id,modelId:model.id,edition:award.edition||'',...(model.id==='weekly-piece'?{metal:metals[variant%metals.length],icon:icons[variant%icons.length]}:{})};
+ return {...model,id:award.id,modelId:model.id,edition:award.edition||'',...(model.repeat==='podium'?{short:`${award.rank===1?'1ER':`${award.rank}E`}${award.tied?' EX ÆQUO':''} · ${award.score} VENTES`,podium:true,tied:award.tied,departmentName:award.departmentName}:{}),...(model.id==='weekly-piece'?{metal:metals[variant%metals.length],icon:icons[variant%icons.length]}:{})};
 }
 export function consecutiveDays(days,date,workdays,predicate){
  const schedule=normalizeWorkdays(workdays);let streak=0;

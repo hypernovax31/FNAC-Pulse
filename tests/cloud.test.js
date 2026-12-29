@@ -2841,3 +2841,16 @@ test('Badges privés : validation serveur, gravure, simultanéité, période de 
  const cancelled=await db.get(`pulseStores/${store}/sales/badge-new-sale-2`);await db.commit([db.write(cancelled.name,{...cancelled.data,deletedAt:new Date().toISOString()})]);
  const after=await call('one');assert.equal(after.body.total,1);assert.equal(after.body.awards.length,3,'souvenirs validés conservés, cumul corrigé');
 });
+
+test('Podiums privés : remise récupérée par le bon vendeur et masquée aux anciennes PWA',async()=>{
+ const db=new MemoryDb(),store=LEGACY_STORE_ID,identities=new Map([['one',{sub:'podium-owner-one',role:'seller',storeId:store,sellerId:1,sellerKey:'s1',accessVersion:'v1'}],['two',{sub:'podium-owner-two',role:'seller',storeId:store,sellerId:2,sellerKey:'s2',accessVersion:'v2'}]]);
+ const worker=createWorker({createDb:()=>db,verifyIdToken:async(_env,t)=>identities.get(t)}),env={FIREBASE_PROJECT_ID:'demo-fnac'},waits=[],ctx={waitUntil(p){waits.push(p)}};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ for(const claims of identities.values())await db.commit([db.write(`pulseAccess/${claims.sub}`,{active:true,storeId:store,sellerId:claims.sellerId,version:claims.accessVersion})]);
+ const owner=`seller-${(await digestBase64(`${store}:1`)).slice(0,28)}`,award={id:'podium-1:2026-10-26:tech',badgeId:'podium-1',rank:1,tied:true,score:12,sellerName:'Morgan',storeId:store,storeName:'Fnac Test',departmentId:'tech',departmentName:'Produits Techniques',edition:'Semaine 44 · 2026 · ex æquo',timeZone:'Europe/Paris',obtainedAt:'2026-10-31T18:00:00.000Z'};
+ await db.commit([db.write(`pulsePodiumCollections/${owner}`,{storeId:store,sellerId:1,awards:{[award.id]:award}})]);
+ const call=async(token,catalogVersion=3)=>{const response=await worker.fetch(new Request('https://worker.test/api/badges/check',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({catalogVersion,storeId:'other',sellerId:1})}),env,ctx);assert.equal(response.status,200);return response.json()};
+ assert(!(await call('one',2)).awards.some(a=>a.badgeId?.startsWith('podium-')));
+ const own=await call('one');assert.equal(own.awards.filter(a=>a.id===award.id).length,1);assert(own.awards.find(a=>a.id===award.id).tied);
+ assert(!(await call('two')).awards.some(a=>a.id===award.id));assert.equal((await call('one')).awards.filter(a=>a.id===award.id).length,1);await Promise.all(waits);
+});

@@ -1,5 +1,8 @@
 // Dessins vectoriels locaux : aucune police, image ou donnée personnelle distante.
 export const EMBLEM_PATHS={
+ 'podium-gold':['M6 3h12v7a6 6 0 0 1-12 0z','M6 5H2v3q0 4 5 4m11-7h4v3q0 4-5 4M12 16v4m-5 2h10','M11 6l2-1v7'],
+ 'podium-silver':['M6 2h12l-2 7H8z','M12 9a7 7 0 1 0 0 14 7 7 0 0 0 0-14','M9 14q3-5 6-1 0 2-6 6h6'],
+ 'podium-bronze':['M6 2h12l-2 7H8z','M12 9a7 7 0 1 0 0 14 7 7 0 0 0 0-14','M9 12h5l-3 4q5-1 4 2-1 3-6 1'],
  clap:['M4 7h16v13H4z','M4 7V3h16v4','M8 3l3 4m3-4l3 4'],
  bolt:['M13 2L3 14h8l-1 8 11-13h-8z'],
  pillar:['M3 9l9-6 9 6z','M5 11v8m5-8v8m4-8v8m5-8v8M3 21h18'],
@@ -46,7 +49,7 @@ Object.assign(METAL_COLORS,{
 });
 export function medalDate(award){
  const at=new Date(award.obtainedAt),valid=Number.isFinite(at.getTime());
- return {date:valid?at.toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'long',year:'numeric'}):'Date indisponible',time:valid?at.toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''};
+ return {date:valid?at.toLocaleDateString('fr-FR',{timeZone:award.timeZone||'Europe/Paris',day:'2-digit',month:'long',year:'numeric'}):'Date indisponible',time:valid?at.toLocaleTimeString('fr-FR',{timeZone:award.timeZone||'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''};
 }
 export function wrapMedalText(ctx,text,width){
  const words=String(text||'').trim().split(/\s+/),lines=[];let line='';
@@ -85,7 +88,7 @@ export function engravingCanvas(badge,award,back=false,size=1024){
   label(date,640,740,59,650);
   label(time,718,600,62,700);
   if(badge.edition)label(badge.edition,790,670,40,650);
-  label('HEURE DE PARIS',badge.edition?846:813,510,32,650);
+  label(award.timeZone?'HEURE DU MAGASIN':'HEURE DE PARIS',badge.edition?846:813,560,32,650);
  }
  return canvas;
 }

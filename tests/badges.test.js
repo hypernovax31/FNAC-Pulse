@@ -5,8 +5,8 @@ const day='2026-10-26',start=Date.parse(day+'T00:00:00Z');
 const sale=(id,serviceId=1,seconds=10,date=day)=>({id:String(id),sellerId:1,serviceId,storeId:'A',departmentId:'tech',businessDate:date,source:'sale',createdAt:date+'T10:00:'+String(seconds).padStart(2,'0')+'.000Z'});
 const options={date:day,goals:{s1:{day:10}},workdays:[1,2,3,4,5],departmentId:'tech',serviceIds:[1,2,3,4,5],startedAt:start,now:Date.parse(day+'T12:00:00Z'),sellerName:'Florent Martin',storeName:'Fnac Bordeaux Lac',storeId:'A',sellerId:1};
 
-test('Catalogue complet : trente-et-un modèles uniques, seuils 50/100 et rangs',()=>{
- assert.equal(BADGES.length,31);assert.equal(new Set(BADGES.map(b=>b.id)).size,31);
+test('Catalogue complet : trente-quatre modèles uniques, seuils 50/100 et rangs',()=>{
+ assert.equal(BADGES.length,34);assert.equal(new Set(BADGES.map(b=>b.id)).size,34);
  assert(BADGES.every(b=>b.name&&b.rule&&b.icon&&b.metal));
  assert.equal(badgeRank(0),'Nouvelle recrue du rayon');assert.equal(badgeRank(14),'Boss de fin de magasin');
 });

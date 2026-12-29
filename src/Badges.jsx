@@ -36,12 +36,12 @@ export function Medal({badge,award}){
     <div aria-hidden="true" className={`medal-object metal-${badge.metal}${pose.moving?' is-dragging':''}`} style={{transform:`rotateX(${pose.tilt}deg) rotateY(${pose.angle}deg)`, '--glint':`${50+Math.sin(pose.angle*Math.PI/180)*45}%`}}>
       {Array.from({length:64},(_,i)=><i key={i} className="medal-edge" style={{'--edge':`${i*5.625}deg`}}/>)}
       <div className="medal-face medal-front"><div className="medal-inner"><span className="medal-brand">FNAC PULSE</span><div className="medal-logo"><MedalEmblem badge={badge} size={76}/></div><strong className="medal-title">{badge.name}</strong><span className="medal-indication">{badge.short}</span>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}</div></div>
-      <div className="medal-face medal-back"><div className="medal-inner medal-engraving"><span className="medal-brand">{badge.name}</span><div className="medal-owner"><strong>{award.sellerName}</strong><span className="medal-store">{award.storeName}</span></div><div className="medal-divider"/><time dateTime={award.obtainedAt}>{date}<br/>{time}</time>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}<span className="medal-signature">HEURE DE PARIS</span></div></div>
+      <div className="medal-face medal-back"><div className="medal-inner medal-engraving"><span className="medal-brand">{badge.name}</span><div className="medal-owner"><strong>{award.sellerName}</strong><span className="medal-store">{award.storeName}</span></div><div className="medal-divider"/><time dateTime={award.obtainedAt}>{date}<br/>{time}</time>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}<span className="medal-signature">{award.timeZone?'HEURE DU MAGASIN':'HEURE DE PARIS'}</span></div></div>
     </div>
-    <span className="sr-only">{back?`${award.sellerName}, ${award.storeName}, ${date} à ${time}, heure de Paris.`:badge.name}</span>
+    <span className="sr-only">{back?`${award.sellerName}, ${award.storeName}, ${date} à ${time}, ${award.timeZone?'heure du magasin':'heure de Paris'}.`:badge.name}</span>
    </div>
    <p id={hint} className="medal-instructions">Glissez le médaillon pour le tourner à 360°.</p>
-   <p className="medal-rule">{badge.rule}</p>
+   <p className="medal-rule">{badge.rule}</p>{badge.podium&&<p className="medal-rule">{award.departmentName} · {award.score} vente{award.score>1?'s':''}{award.tied?' · Place partagée ex æquo':''}. Remise à 19 h, heure du magasin ({award.timeZone}).</p>}
  </div>;
 }
 function BadgeShareButton({badge,award}){
@@ -96,13 +96,13 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
   {loading&&<p role="status">Actualisation de la collection…</p>}
   {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={onRetry}>Réessayer</button></p>}
   <p className="badge-reward-policy">Une vente, une médaille : si plusieurs défis sont remplis, les autres récompenses attendent une prochaine vente confirmée. Le badge offert chaque semaine et les médailles de présence sont indépendants des ventes.</p>
-  {[{title:'Les grandes collections de ventes',models:CUMUL_BADGE_IDS.map(id=>BADGES.find(b=>b.id===id)),cumul:true},{title:'Les défis et rendez-vous',models:BADGES.filter(b=>!CUMUL_BADGE_IDS.includes(b.id)&&!b.retired)},{title:'Médailles souvenirs',models:BADGES.filter(b=>b.retired&&earned.some(a=>(a.badgeId||a.id)===b.id))}].filter(group=>group.models.length).map(group=><section className="badge-section" key={group.title} aria-label={group.title}><h3>{group.title}</h3>
+  {[{title:'Les grandes collections de ventes',models:CUMUL_BADGE_IDS.map(id=>BADGES.find(b=>b.id===id)),cumul:true},{title:'Les défis et rendez-vous',models:BADGES.filter(b=>!CUMUL_BADGE_IDS.includes(b.id)&&!b.retired&&b.repeat!=='podium')},{title:'Le podium du samedi · 19 h au magasin',description:'Ventes confirmées du lundi au samedi à 19 h, heure locale, par département. Les places sont partagées en cas d’égalité ; les rangs suivants sont sautés. Sans vente, pas de médaille de podium.',models:BADGES.filter(b=>b.repeat==='podium')},{title:'Médailles souvenirs',models:BADGES.filter(b=>b.retired&&earned.some(a=>(a.badgeId||a.id)===b.id))}].filter(group=>group.models.length).map(group=><section className="badge-section" key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.description&&<p className="badge-reward-policy">{group.description}</p>}
   <div className={`badge-collection-grid${group.cumul?' badge-cumul-grid':''}`}>{group.models.flatMap(model=>{
    const matches=earned.filter(a=>(a.badgeId||a.id.split(':')[0])===model.id).sort((a,b)=>(b.periodStart||b.obtainedAt).localeCompare(a.periodStart||a.obtainedAt));
    return (matches.length?matches:[null]).map(award=>{
     const b=award?badgeForAward(award):model;
     return <button type="button" key={b.id} className={`badge-tile${award?' is-earned':''}`} disabled={!award} data-badge-id={b.id} onClick={event=>examine(award,event)} aria-label={`${b.name}${b.edition?` · ${b.edition}`:''} — ${award?'obtenu, examiner le médaillon':'verrouillé'}`}>
-     <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong>{b.edition&&<span className="badge-edition-label">{b.edition}</span>}<small>{b.rule}</small>{!award&&b.repeat&&<span className="badge-repeat-label">Nouvelle édition {b.repeat==='week'?'chaque semaine':b.repeat==='fortnight'?'chaque quinzaine':b.repeat==='month'?'chaque mois':'chaque trimestre'}</span>}<span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
+     <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong>{b.podium&&<span className="badge-edition-label">{b.departmentName}</span>}{b.edition&&<span className="badge-edition-label">{b.edition}</span>}<small>{b.rule}</small>{!award&&b.repeat&&<span className="badge-repeat-label">Nouvelle édition {b.repeat==='week'?'chaque semaine':b.repeat==='fortnight'?'chaque quinzaine':b.repeat==='month'?'chaque mois':b.repeat==='podium'?'chaque samedi à 19 h':'chaque trimestre'}</span>}<span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
     </button>;
    });
   })}</div></section>)}
@@ -117,7 +117,7 @@ export function useBadges({enabled,owner,signal,goalsSignal,day,canPresent=true}
  const refresh=useCallback(async()=>{
   if(!enabled||!owner||flight.current||document.visibilityState==='hidden')return;
   const id=version.current;flight.current=true;setState(s=>s.owner===owner?{...s,loading:true}:s);
-  try{const data=await api('/api/badges/check',{method:'POST',body:{presence:true,catalogVersion:2}});if(id!==version.current||ownerRef.current!==owner)return;
+  try{const data=await api('/api/badges/check',{method:'POST',body:{presence:true,catalogVersion:3}});if(id!==version.current||ownerRef.current!==owner)return;
    setState({owner,awards:Array.isArray(data.awards)?data.awards:[],total:data.total||0,startedAt:data.startedAt,error:'',loading:false});
   }catch(e){if(id===version.current)setState(s=>({...s,owner,loading:false,error:e.message||'Badges indisponibles.'}));}
   finally{if(id===version.current)flight.current=false;}

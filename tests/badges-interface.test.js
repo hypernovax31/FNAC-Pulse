@@ -32,7 +32,7 @@ test('Collection : 31 modèles, badges verrouillés et accès aux gravures des a
  let tree;
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}));});
-  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,30);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
+  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,33);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
   await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Florent/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
@@ -73,7 +73,16 @@ test('Éditions : chaque semaine occupe sa propre carte et compte dans le rang',
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:editions,total:0,onClose(){},onRetry(){}}));});
   const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));
-  assert.equal(tiles.length,35);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
+  assert.equal(tiles.length,38);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
   await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Semaine 06 · 2026/);
+ }finally{if(tree)await act(async()=>tree.unmount())}
+});
+
+test('Podium : cartes or/argent/bronze datées, ex æquo visible et heure locale du magasin',async()=>{
+ const medal={...award,id:'podium-1:2026-10-26:tech',badgeId:'podium-1',rank:1,tied:true,score:15,departmentName:'Produits Techniques',edition:'Semaine 44 · 2026 · ex æquo',timeZone:'America/Guadeloupe',obtainedAt:'2026-10-31T23:00:00Z'};let tree;
+ try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[medal],total:15,onClose(){},onRetry(){}}));});
+  assert.match(text(tree.toJSON()),/Les places sont partagées/);assert.match(text(tree.toJSON()),/Produits Techniques/);assert.match(text(tree.toJSON()),/ex æquo/);
+  const tile=tree.root.findAll(n=>n.props['data-badge-id']===medal.id)[0];await act(async()=>tile.props.onClick());assert.match(text(tree.toJSON()),/19:00:00/);assert.match(text(tree.toJSON()),/1ER EX ÆQUO/);assert.match(text(tree.toJSON()),/Place partagée ex æquo/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });

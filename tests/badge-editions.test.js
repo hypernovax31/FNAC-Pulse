@@ -10,8 +10,8 @@ function sale(date,id,serviceId=1,seconds=0){return {id:String(id),storeId:'A',s
 function run(previous,date,sales=[],extra={}){return updateBadgeProgress(previous,{...opts,date,now:Date.parse(date+'T18:00:00Z'),sales,...extra});}
 const awards=(state,id)=>Object.values(state.awards).filter(a=>(a.badgeId||a.id)===id);
 
-test('Catalogue : 31 modèles, indications, nouveaux alliages et emblèmes dédiés',()=>{
- assert.equal(BADGES.length,31);assert.equal(new Set(BADGES.map(b=>b.id)).size,31);
+test('Catalogue : 34 modèles, indications, nouveaux alliages et emblèmes dédiés',()=>{
+ assert.equal(BADGES.length,34);assert.equal(new Set(BADGES.map(b=>b.id)).size,34);
  for(const b of BADGES){assert(b.short);assert(METAL_COLORS[b.metal]);if(!/^[0-9]+$/.test(b.icon))assert(EMBLEM_PATHS[b.icon]);}
  assert(new Set(BADGES.map(b=>b.metal)).size>=9);
 });
