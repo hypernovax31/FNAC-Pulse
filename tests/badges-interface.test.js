@@ -32,8 +32,8 @@ test('Collection : 31 modèles, badges verrouillés et accès aux gravures des a
  let tree;
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}));});
-  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,31);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
-  await act(async()=>tiles[0].props.onClick());assert.match(text(tree.toJSON()),/Florent/);
+  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,30);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
+  await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Florent/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
 test('Obtention : file successive, attendre les modales, déduplication et isolation après changement de profil',async()=>{
@@ -58,7 +58,7 @@ test('Collection : mémoriser le défilement pendant un détail, remettre à zé
  const render=()=>TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}),{createNodeMock:el=>el.props.className==='badge-collection'?node:null});
  try{
   await act(async()=>{tree=render()});assert.equal(scroller.scrollTop,0);scroller.scrollTop=640;
-  const tile=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'))[0];
+  const tile=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile')&&!n.props.disabled)[0];
   await act(async()=>tile.props.onClick({currentTarget:{closest:()=>scroller}}));
   assert(tree.root.findByType(BadgeDialog));scroller.scrollTop=0;
   await act(async()=>tree.root.findByType(BadgeDialog).props.onClose());
@@ -73,7 +73,7 @@ test('Éditions : chaque semaine occupe sa propre carte et compte dans le rang',
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:editions,total:0,onClose(){},onRetry(){}}));});
   const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));
-  assert.equal(tiles.length,36);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
+  assert.equal(tiles.length,35);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
   await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Semaine 06 · 2026/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });

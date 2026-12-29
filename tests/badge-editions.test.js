@@ -62,7 +62,7 @@ test('Régularité : trois jours travaillés, reprise après une journée travai
 });
 test('Régularité hebdomadaire : quatre semaines avec vente et trois mêmes cibles atteintes',()=>{
  let state=seed();const sales=[];for(const d of ['2026-01-05','2026-01-12','2026-01-19','2026-01-26']){sales.push(sale(d,d));state=run(state,d,sales,{goals:{s1:{week:1}}});}
- assert(state.awards.metronome);assert(state.awards['four-weeks']);assert.equal(awards(state,'weekly-contract').length,4);
+ assert(!state.awards.metronome);assert(state.awards['four-weeks']);assert.equal(awards(state,'weekly-contract').length,4);
 });
 test('Cumul : nouvelles médailles à 250 et 500, sans doubler les médailles historiques',()=>{
  const d='2026-01-05',sales=Array.from({length:500},(_,i)=>sale(d,i,1,i));let state=run(seed(),d,sales);assert(state.awards['quarter-thousand']);assert(state.awards['half-thousand']);assert.equal(state.total,500);

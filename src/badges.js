@@ -1,3 +1,4 @@
+import {allocateBadgeRewards} from './badge-rewards.js';
 import {goalTargets,normalizeWorkdays} from './goals.js';
 import {updateExpandedBadges} from './badges-expanded.js';
 import {saleDepartmentId} from './departments.js';
@@ -11,12 +12,12 @@ export const BADGES=[
  {id:'bullseye',name:'Dans le mille',rule:'Atteindre exactement une cible quotidienne positive.',icon:'target',metal:'silver'},
  {id:'double',name:'Double dose',rule:'Atteindre les cibles quotidiennes de deux services le même jour.',icon:'double',metal:'bronze'},
  {id:'triple',name:'Triplé gagnant',rule:'Atteindre les cibles quotidiennes de trois services le même jour.',icon:'triple',metal:'gold'},
- {id:'smoke',name:'Le compteur a fumé',rule:'Atteindre 200 % de la cible quotidienne d’un service.',icon:'gauge',metal:'gold'},
+ {id:'smoke',name:'Le compteur surchauffe',rule:'Atteindre 200 % de la cible quotidienne d’un service.',icon:'gauge',metal:'gold'},
  {id:'swiss',name:'Couteau suisse',rule:'Vendre chacun des services actifs du magasin dans un même mois.',icon:'swiss',metal:'silver'},
  {id:'steady',name:'La force tranquille',rule:'Atteindre une cible sur trois jours travaillés consécutifs.',icon:'turtle',metal:'bronze'},
  {id:'fifty',name:'Demi-centurion',rule:'Cumuler 50 ventes de services confirmées.',icon:'50',metal:'silver'},
  {id:'hundred',name:'Un centime de légende',rule:'Cumuler 100 ventes de services confirmées.',icon:'100',metal:'gold'},
- {id:'weekly-piece',name:'La pièce de la semaine',rule:'Une nouvelle édition offerte chaque semaine, même sans vente.',short:'ÉDITION HEBDOMADAIRE',icon:'compass',metal:'cobalt',repeat:'week'},
+ {id:'weekly-piece',name:'La médaille de la semaine',rule:'Une nouvelle édition offerte chaque semaine, même sans vente.',short:'ÉDITION HEBDOMADAIRE',icon:'compass',metal:'cobalt',repeat:'week'},
  {id:'weekly-ritual',name:'Le petit rituel',rule:'Enregistrer au moins une vente de service dans la semaine.',short:'1 VENTE · 1 SEMAINE',icon:'coffee',metal:'copper',repeat:'week'},
  {id:'weekly-contract',name:'Contrat rempli',rule:'Atteindre une cible hebdomadaire positive sur un service.',short:'OBJECTIF HEBDOMADAIRE',icon:'check',metal:'emerald',repeat:'week'},
  {id:'seven',name:'Sept à la maison',rule:'Réaliser 7 ventes de services dans une journée.',short:'7 VENTES · 1 JOUR',icon:'seven',metal:'rose'},
@@ -34,6 +35,40 @@ export const BADGES=[
  {id:'hour-sprinter',name:'Sprinteur de l’heure',rule:'Réaliser 5 ventes de services dans une fenêtre glissante de 60 minutes.',short:'5 VENTES · 60 MIN',icon:'stopwatch',metal:'cobalt'},
  {id:'hour-champion',name:'Champion de l’heure',rule:'Réaliser 10 ventes de services dans une fenêtre glissante de 60 minutes.',short:'10 VENTES · 60 MIN',icon:'crown-clock',metal:'obsidian'},
 ];
+export const CUMUL_BADGE_IDS=['fifty','hundred','quarter-thousand','half-thousand'];
+const DESCRIPTIONS={
+ first:'Ta première vente de service, et voilà ta collection lancée. Le début d’une belle histoire !',
+ speed:'Deux ventes en moins de 10 secondes : même FnacShop a dû reprendre son souffle !',
+ pillar:'Une vente ou plus sur chacun de tes 5 jours travaillés consécutifs : le rayon peut compter sur toi !',
+ overclock:'Dépasse 120 % de la cible du jour sur un service : tu viens de débloquer le mode turbo !',
+ hat:'Vends 3 services différents dans la journée : tu as plus d’un tour dans ton rayon !',
+ menu:'5 services différents dans la même journée : aujourd’hui, tu proposes la carte complète !',
+ bullseye:'Atteins pile une cible quotidienne de service : ni trop tôt, ni à côté, en plein dans le mille !',
+ double:'Atteins les cibles de 2 services dans la même journée : une réussite, c’est bien. Deux, c’est encore mieux !',
+ triple:'Atteins les cibles de 3 services dans la journée : jamais deux sans un superbe troisième !',
+ smoke:'Atteins 200 % de la cible du jour sur un service : le compteur a fumé !',
+ swiss:'Vends chacun des services dans le même mois : à chaque besoin, tu as une solution !',
+ steady:'Atteins une cible quotidienne sur chacun de tes 3 jours travaillés consécutifs : sans faire de bruit, tu fais du chemin !',
+ fifty:'Cumule 50 ventes de services : cinquante bonnes raisons d’être fier de ton parcours !',
+ hundred:'Cumule 100 ventes de services : le compte est rond, et ta collection prend du galon !',
+ 'weekly-piece':'Une nouvelle semaine, un nouveau badge : découvre-le à ta prochaine ouverture !',
+ 'weekly-ritual':'Une vente de service dans la semaine suffit : un petit geste pour le compteur, une nouvelle médaille pour ta collection !',
+ 'weekly-contract':'Atteins une cible hebdomadaire de service : ta mission de la semaine se transforme en médaille de collection !',
+ seven:'Réalise 7 ventes de services dans la journée : le chiffre porte-bonheur vient de trouver sa place dans ta collection !',
+ 'ten-week':'Réunis 10 ventes de services dans la semaine : dix petits pas, une belle médaille à l’arrivée !',
+ 'three-days':'Enregistre une vente ou plus sur chacun de tes 3 jours travaillés consécutifs : tu prends le rythme, la collection suit !',
+ balanced:'Vends au moins 3 unités de chacun de 3 services différents dans la semaine : chez toi, tout le monde a sa chance !',
+ comeback:'Un jour travaillé sans vente ? Atteins une cible quotidienne au prochain jour travaillé : les plus beaux retours méritent une médaille !',
+ 'four-weeks':'Réalise une vente ou plus chaque semaine pendant 4 semaines consécutives : chez toi, la flamme ne fait pas que passer !',
+ 'quarter-thousand':'Cumule 250 ventes de services : petit à petit, tu construis une sacrée légende !',
+ 'half-thousand':'Cumule 500 ventes de services : à ce niveau-là, ton compteur mérite son propre tapis rouge !',
+ 'attendance-fortnight':'Du 1er au 15, ou du 16 à la fin du mois, ouvre la PWA chaque jour travaillé : une quinzaine au calendrier, un nouveau souvenir à collectionner !',
+ 'attendance-month':'Ouvre la PWA chaque jour travaillé d’un mois civil entier : un mois de rendez-vous, et te voilà dans le métal !',
+ 'attendance-quarter':'Ouvre la PWA chaque jour travaillé d’un trimestre civil : trois mois dans le rythme, une fidélité qui mérite d’être gravée !',
+ 'hour-sprinter':'Réalise 5 ventes de services en 60 minutes : une belle accélération, une médaille à la clé !',
+ 'hour-champion':'Réalise 10 ventes de services en 60 minutes : quelle heure de gloire pour ta collection !',
+};
+for(const badge of BADGES){badge.condition=badge.rule;badge.rule=DESCRIPTIONS[badge.id]||badge.rule;if(badge.id==='metronome')badge.retired=true;}
 export const LEGACY_BADGE_IDS=BADGES.slice(0,14).map(b=>b.id);
 const SHORTS={first:'PREMIÈRE VENTE',speed:'2 VENTES · MOINS DE 10 S',pillar:'5 JOURS TRAVAILLÉS',overclock:'PLUS DE 120 %',hat:'3 SERVICES · 1 JOUR',menu:'5 SERVICES · 1 JOUR',bullseye:'CIBLE EXACTE',double:'2 OBJECTIFS · 1 JOUR',triple:'3 OBJECTIFS · 1 JOUR',smoke:'200 % DE LA CIBLE',swiss:'TOUS LES SERVICES · 1 MOIS',steady:'3 JOURS · OBJECTIF ATTEINT',fifty:'50 VENTES CONFIRMÉES',hundred:'100 VENTES CONFIRMÉES'};
 for(const badge of BADGES)if(!badge.short)badge.short=SHORTS[badge.id];
@@ -81,12 +116,19 @@ export function badgeDay(sales,{date,goals,workdays,departmentId}){
  }
  return {date,count:rows.length,services:Object.keys(counts).map(Number),reached:reached.size,speed,exact,overclock,smoke,events,serviceFirstAt,reachedAt,lastAt:rows.length?Date.parse(rows.at(-1).createdAt):null,firstAt:rows.length?Date.parse(rows[0].createdAt):null};
 }
-export function updateBadgeProgress(previous,{sales,date,goals,workdays,departmentId,serviceIds,startedAt,now,sellerName,storeName,storeId,sellerId,expandedAt=Infinity,presence=false,workdaysHistory=[]}){
+export function updateBadgeProgress(previous,{sales,date,goals,workdays,departmentId,serviceIds,startedAt,now,sellerName,storeName,storeId,sellerId,expandedAt=Infinity,presence=false,workdaysHistory=[],rewardPolicyAt=Infinity}){
  const state=previous||{},days={...(state.days||{})},awards={...(state.awards||{})};
  const valid=sales.filter(s=>Number(s.sellerId)===Number(sellerId)&&Number.isFinite(Date.parse(s.createdAt))&&Date.parse(s.createdAt)>=startedAt&&Date.parse(s.createdAt)<=now-6000);
  const dates=[...new Set([...valid.map(s=>s.businessDate),date,...Object.keys(days).filter(d=>d>= (state.through||date))])].filter(d=>d<=date&&/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
  let total=state.total||0;
- const grant=(id,at,extra={})=>{if(awards[id]||!Number.isFinite(at))return;awards[id]={id,obtainedAt:new Date(at).toISOString(),validatedAt:new Date(now).toISOString(),sellerName:String(sellerName||'').split(/\s+/)[0],storeName,storeId,sellerId,...extra};};
+ const candidates={};
+ const makeAward=(id,at,extra={})=>({id,obtainedAt:new Date(at).toISOString(),validatedAt:new Date(now).toISOString(),sellerName:String(sellerName||'').split(/\s+/)[0],storeName,storeId,sellerId,...extra});
+ const grant=(id,at,extra={})=>{
+  if(id==='metronome'||awards[id]||!Number.isFinite(at))return;
+  const passive=id.startsWith('weekly-piece:')||id.startsWith('attendance-');
+  if(Number.isFinite(rewardPolicyAt)&&!passive){if(!candidates[id])candidates[id]={at,extra};return;}
+  awards[id]=makeAward(id,at,extra);
+ };
  for(const d of dates){
   const before=total,prior=days[d]?.count||0;
   const current=badgeDay(valid,{date:d,goals,workdays,departmentId});total+=current.count-prior;days[d]=current;
@@ -103,5 +145,7 @@ export function updateBadgeProgress(previous,{sales,date,goals,workdays,departme
  const cutoff=new Date(date+'T12:00:00Z');cutoff.setUTCDate(cutoff.getUTCDate()-45);
  for(const d of Object.keys(days))if(d<cutoff.toISOString().slice(0,10))delete days[d];
  const expanded=Number.isFinite(expandedAt)?updateExpandedBadges(state,{sales:valid,date,goals,workdays,workdaysHistory,departmentId,expandedAt,now,presence,grant,total}):{};
- return {...expanded,days,total:Math.max(0,total),awards,through:date,startedAt};
+ const allocation=Number.isFinite(rewardPolicyAt)?allocateBadgeRewards(state,candidates,valid.filter(s=>!s.deletedAt&&s.source==='sale'&&saleDepartmentId(s)===departmentId),{now,policyAt:rewardPolicyAt,makeAward}):{};
+ Object.assign(awards,allocation.awarded||{});delete allocation.awarded;
+ return {...expanded,...allocation,days,total:Math.max(0,total),awards,through:date,startedAt};
 }

@@ -2182,6 +2182,8 @@ export function createWorker(deps={}) {
     }
     const editionPath='pulseBadgeConfig/collection-v2';let edition=await db.get(editionPath);
     if(!edition){try{await db.commit([db.write(editionPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}edition=await db.get(editionPath);}
+    const policyPath='pulseBadgeConfig/reward-policy-v3';let policy=await db.get(policyPath);
+    if(!policy){try{await db.commit([db.write(policyPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}policy=await db.get(policyPath);}
     const body=await readBody(req),expandedAt=edition.data.startedAt;
     const startedAt=launch.data.startedAt,day=today(),path=`pulseBadges/${s.claims.sub}`;
     for(let attempt=0;attempt<4;attempt++){
@@ -2194,7 +2196,7 @@ export function createWorker(deps={}) {
         const last=batch.at(-1);afterDate=last.data.businessDate;afterId=last.id;
       }
       if(!complete)fail(503,'Progression des badges temporairement indisponible. Vos ventes restent enregistrées.');
-      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
+      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,rewardPolicyAt:policy.data.startedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
       const result={awards:Object.values(state.awards).filter(a=>body.catalogVersion===2||LEGACY_BADGE_IDS.includes(a.id)),total:state.total,startedAt:new Date(startedAt).toISOString()};
       if(prior&&JSON.stringify(state)===JSON.stringify(prior.data))return result;
       try{

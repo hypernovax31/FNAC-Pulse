@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 
 import {Award,Zap,Landmark,Cpu,PartyPopper,Utensils,Target,Trophy,Flame,Wrench,Turtle,Clapperboard,Share2,Lock} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
-import {BADGES,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
+import {BADGES,CUMUL_BADGE_IDS,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
 import {medalDate,EMBLEM_PATHS} from './medal-art.js';
 import {createMedalRenderer} from './medal-renderer.js';
 import {createMedalMotion} from './medal-motion.js';
@@ -87,7 +87,7 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
    focus();
   }
  },[selected]);
- const examine=(award,event)=>{scrollPosition.current=event?.currentTarget?.closest?.('.modal-content')?.scrollTop||0;lastTile.current=award.id;setSelected(award);};
+ const examine=(award,event)=>{if(!award)return;scrollPosition.current=event?.currentTarget?.closest?.('.modal-content')?.scrollTop||0;lastTile.current=award.id;setSelected(award);};
  if(selected)return <BadgeDialog award={selected} onClose={()=>setSelected(null)}/>;
  return <Modal title="Mes badges" subtitle="Vos réalisations, gravées dans le métal." onClose={onClose} wide>
   <div ref={collection} className="badge-collection">
@@ -95,7 +95,9 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
 
   {loading&&<p role="status">Actualisation de la collection…</p>}
   {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={onRetry}>Réessayer</button></p>}
-  <div className="badge-collection-grid">{BADGES.flatMap(model=>{
+  <p className="badge-reward-policy">Une vente, une médaille : si plusieurs défis sont remplis, les autres récompenses attendent une prochaine vente confirmée. Le badge offert chaque semaine et les médailles de présence sont indépendants des ventes.</p>
+  {[{title:'Les grandes collections de ventes',models:CUMUL_BADGE_IDS.map(id=>BADGES.find(b=>b.id===id)),cumul:true},{title:'Les défis et rendez-vous',models:BADGES.filter(b=>!CUMUL_BADGE_IDS.includes(b.id)&&!b.retired)},{title:'Médailles souvenirs',models:BADGES.filter(b=>b.retired&&earned.some(a=>(a.badgeId||a.id)===b.id))}].filter(group=>group.models.length).map(group=><section className="badge-section" key={group.title} aria-label={group.title}><h3>{group.title}</h3>
+  <div className={`badge-collection-grid${group.cumul?' badge-cumul-grid':''}`}>{group.models.flatMap(model=>{
    const matches=earned.filter(a=>(a.badgeId||a.id.split(':')[0])===model.id).sort((a,b)=>(b.periodStart||b.obtainedAt).localeCompare(a.periodStart||a.obtainedAt));
    return (matches.length?matches:[null]).map(award=>{
     const b=award?badgeForAward(award):model;
@@ -103,7 +105,7 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
      <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong>{b.edition&&<span className="badge-edition-label">{b.edition}</span>}<small>{b.rule}</small>{!award&&b.repeat&&<span className="badge-repeat-label">Nouvelle édition {b.repeat==='week'?'chaque semaine':b.repeat==='fortnight'?'chaque quinzaine':b.repeat==='month'?'chaque mois':'chaque trimestre'}</span>}<span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
     </button>;
    });
-  })}</div>
+  })}</div></section>)}
   </div>
  </Modal>;
 }

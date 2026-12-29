@@ -2823,7 +2823,7 @@ test('Badges privés : validation serveur, gravure, simultanéité, période de 
  const worker=createWorker({createDb:()=>db,verifyIdToken:async(_e,t)=>{if(!identities.has(t))throw Error();return identities.get(t)}}),env={FIREBASE_PROJECT_ID:'demo-fnac'},ctx={waitUntil(p){p.catch(()=>{})}};
  await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
  const startedAt=Date.now()-60000,day=parisToday();
- await db.commit([db.write('pulseBadgeConfig/launch',{startedAt})]);
+ await db.commit([db.write('pulseBadgeConfig/launch',{startedAt}),db.write('pulseBadgeConfig/reward-policy-v3',{startedAt})]);
  for(const [token,claims] of identities)await db.commit([db.write(`pulseAccess/${claims.sub}`,{active:true,storeId:store,sellerId:claims.sellerId,version:claims.accessVersion})]);
  const makeSale=(id,seconds,sellerId=1)=>({id,storeId:store,sellerId,serviceId:1,departmentId:'tech',businessDate:day,source:'sale',createdAt:new Date(startedAt+seconds*1000).toISOString()});
  await db.commit([db.write(`pulseStores/${store}/sales/badge-new-sale-1`,makeSale('badge-new-sale-1',10)),db.write(`pulseStores/${store}/sales/badge-new-sale-2`,makeSale('badge-new-sale-2',15)),db.write(`pulseStores/${store}/sales/badge-old-sale-1`,makeSale('badge-old-sale-1',-100))]);

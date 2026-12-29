@@ -49,7 +49,6 @@ export function updateExpandedBadges(previous,{sales,date,goals,workdays,workday
   const reached=Object.values(week.reached).sort((a,b)=>a.at-b.at);if(reached.length)edition('weekly-contract',key,weekLabel(key),reached[0].at,info);
   if(week.tenAt)grant('ten-week',week.tenAt);if(week.balancedAt)grant('balanced',week.balancedAt);
   if([0,1,2,3].every(n=>weeks[shiftDate(key,-7*n)]?.count>0))grant('four-weeks',week.firstAt);
-  for(const [id,achieved] of Object.entries(week.reached))if([1,2].every(n=>weeks[shiftDate(key,-7*n)]?.reached[id]?.target===achieved.target))grant('metronome',achieved.at);
  }
  for(const d of Object.keys(days).sort()){
   const day=days[d];if(streak(days,d,history,workdays)>=3)grant('three-days',day.firstAt);
