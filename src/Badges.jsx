@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 
 import {Award,Zap,Landmark,Cpu,PartyPopper,Utensils,Target,Trophy,Flame,Wrench,Turtle,Clapperboard,Share2,Lock} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
-import {presenceConsent,savePresenceConsent,requestPresencePosition,PRESENCE_MESSAGES} from './presence-client.js';
+import {presenceConsent,savePresenceConsent,requestPresencePosition} from './presence-client.js';
 import {presenceArtwork} from './geo-presence.js';
 import {BADGES,CUMUL_BADGE_IDS,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
 import {medalDate,EMBLEM_PATHS} from './medal-art.js';
@@ -97,17 +97,8 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose,pres
   <div ref={collection} className="badge-collection">
   <div className="badge-rank"><Award size={25}/><div><strong>{badgeRank(count)}</strong><span>{count} médaille{count!==1?'s':''} gagnée{count!==1?'s':''} · {total} vente{total>1?'s':''} comptabilisée{total>1?'s':''}</span><small>Chaque médaille compte, éditions comprises.{nextRank?` ${nextRank[1]} à ${nextRank[0]} médailles.`:''}</small></div></div>
 
-  {presenceInfo&&<section className="badge-presence-panel" aria-label="Présence en magasin">
-   <h3>Mes présences en magasin</h3>
-   <p>Une ouverture personnelle, un jour prévu au planning admin et une position confirmée dans un rayon de 200 m : ta journée compte une seule fois. Aucune vente nécessaire.</p>
-   <p className="badge-presence-status" role="status">{geoMessage||PRESENCE_MESSAGES[presenceInfo.status]||''}</p>
-   <div className="presence-progress">{presenceInfo.progress?.map(p=><div key={p.kind}><strong>{p.kind==='week'?'Semaine':p.kind==='month'?'Mois':'Année'}</strong><span>{p.count} / {p.target} jours validés</span><small>{p.label}{!p.eligible?' · Suivi commencé en cours de période : médaille accessible à la prochaine période complète.':''}</small></div>)}</div>
-   {!geoEnabled?<button type="button" className="outline-button" onClick={onEnablePresence} disabled={!presenceInfo.storeReady}>Activer la présence géolocalisée</button>:<div className="presence-actions"><button type="button" className="outline-button" onClick={onCheckPresence} disabled={loading||presenceInfo.status==='validated'||!presenceInfo.isWorkday||!presenceInfo.storeReady}>Vérifier ma présence</button><button type="button" className="text-button" onClick={onDisablePresence}>Désactiver</button></div>}
-   <small>En activant, tu autorises une vérification GPS à l’ouverture ou au retour dans la PWA. Pas de suivi en arrière-plan. Position utilisée uniquement pour vérifier le périmètre : seules la date et la validation sont conservées, jamais tes coordonnées. Refuser ne bloque pas l’application.</small>
-  </section>}
   {loading&&<p role="status">Actualisation de la collection…</p>}
   {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={onRetry}>Réessayer</button></p>}
-  <p className="badge-reward-policy">Une vente, une médaille : si plusieurs défis sont remplis, les autres récompenses attendent une prochaine vente confirmée. Les médailles de présence et de podium sont indépendantes des ventes qui débloquent les autres badges.</p>
   {[{title:'Les grandes collections de ventes',models:CUMUL_BADGE_IDS.map(id=>BADGES.find(b=>b.id===id)),cumul:true},{title:'Les défis et rendez-vous',models:BADGES.filter(b=>!CUMUL_BADGE_IDS.includes(b.id)&&!b.retired&&b.repeat!=='podium')},{title:'Le podium du samedi',description:'Les ventes confirmées, du lundi au samedi à 19 h, heure locale, sont présentées par département ; les places sont partagées en cas d’égalité.',models:BADGES.filter(b=>b.repeat==='podium')},{title:'Médailles souvenirs',models:BADGES.filter(b=>b.retired&&earned.some(a=>(a.badgeId||a.id)===b.id))}].filter(group=>group.models.length).map(group=><section className="badge-section" key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.description&&<p className="badge-reward-policy">{group.description}</p>}
   <div className={`badge-collection-grid${group.cumul?' badge-cumul-grid':''}`}>{group.models.flatMap(model=>{
    const matches=earned.filter(a=>(a.badgeId||a.id.split(':')[0])===model.id).sort((a,b)=>(b.periodStart||b.obtainedAt).localeCompare(a.periodStart||a.obtainedAt));
