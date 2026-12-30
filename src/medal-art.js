@@ -1,3 +1,4 @@
+import {presenceArtwork,MONTH_NAMES} from './geo-presence.js';
 // Dessins vectoriels locaux : aucune police, image ou donnée personnelle distante.
 export const EMBLEM_PATHS={
  'podium-gold':['M6 3h12v7a6 6 0 0 1-12 0z','M6 5H2v3q0 4 5 4m11-7h4v3q0 4-5 4M12 16v4m-5 2h10','M11 6l2-1v7'],
@@ -40,6 +41,8 @@ export const EMBLEM_PATHS={
 };
 export const METAL_COLORS={gold:{base:[.83,.66,.34],light:'#fff0c7',mid:'#c9a25a',dark:'#59401d'},silver:{base:[.75,.79,.83],light:'#f6fafc',mid:'#a7b3bf',dark:'#39434e'},bronze:{base:[.76,.47,.30],light:'#ffe2c5',mid:'#be865d',dark:'#58351f'}};
 Object.assign(METAL_COLORS,{
+ platinum:{base:[.86,.88,.91],light:'#ffffff',mid:'#c2c9d0',dark:'#4e5967'},
+ heirloom:{base:[.88,.71,.40],light:'#fff2c9',mid:'#c7a161',dark:'#635138'},
  cobalt:{base:[.32,.55,.85],light:'#d2ebff',mid:'#5e8fc1',dark:'#243b60'},
  emerald:{base:[.25,.65,.50],light:'#d3f9dd',mid:'#5da98d',dark:'#1e4e3f'},
  titanium:{base:[.62,.43,.78],light:'#f1ddff',mid:'#a387c6',dark:'#4b356b'},
@@ -60,6 +63,8 @@ function fit(ctx,text,width,size,weight=600){
  do{ctx.font=`${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;if(ctx.measureText(text).width<=width)break;size-=1;}while(size>8);
 }
 export function paintEmblem(ctx,badge,cx,cy,size){
+ const artwork=badge.artwork||presenceArtwork(badge,{});
+ if(artwork){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';const font=artwork.kind==='month'?size*.22:artwork.kind==='year'?size*.47:size*.64;ctx.font=`800 ${font}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;ctx.fillText(artwork.main,cx,cy-size*.06);ctx.font=`650 ${size*.15}px sans-serif`;ctx.fillText(artwork.year,cx,cy+size*.32);ctx.restore();return;}
  ctx.save();ctx.translate(cx-size/2,cy-size/2);ctx.scale(size/24,size/24);ctx.lineWidth=.9;ctx.lineCap='round';ctx.lineJoin='round';
  if(EMBLEM_PATHS[badge.icon])for(const d of EMBLEM_PATHS[badge.icon])ctx.stroke(new Path2D(d));
  else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 16px sans-serif';ctx.fillText(badge.icon,12,13);}
@@ -73,7 +78,18 @@ export function engravingCanvas(badge,award,back=false,size=1024){
   let lines;do{c.font=`${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;lines=wrapMedalText(c,text,width);if(lines.length<=maxLines)break;size-=2;}while(size>24);
   lines.forEach((line,i)=>label(line,y+(i-(lines.length-1)/2)*(size+9),width,size,weight));
  };
- if(!back){
+ const artwork=badge.artwork||presenceArtwork(badge,award);
+ if(!back&&artwork){
+  label('FNAC PULSE',205,620,46,700);
+  // Une seule taille pour les douze mois, calculée sur le plus large.
+  let monthSize=112;c.font=`800 ${monthSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  while(Math.max(...MONTH_NAMES.map(m=>c.measureText(m).width))>720&&monthSize>60){monthSize-=1;c.font=`800 ${monthSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;}
+  const mainSize=artwork.kind==='month'?monthSize:artwork.kind==='year'?204:270;
+  c.font=`800 ${mainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;c.fillText(artwork.main,512,395);
+  label(artwork.year,517,720,artwork.kind==='year'?33:66,650);
+  block(badge.name,645,690,65,2);
+  label(artwork.kind==='week'?'PRÉSENCE · SEMAINE COMPLÈTE':artwork.kind==='month'?'PRÉSENCE · MOIS COMPLET':'PRÉSENCE · ANNÉE COMPLÈTE',777,690,35,650);
+ }else if(!back){
   label('FNAC PULSE',205,620,46,700);
   paintEmblem(c,badge,512,365,215);
   block(badge.name,575,690,80,2);

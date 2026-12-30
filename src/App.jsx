@@ -1234,7 +1234,7 @@ function AppContent() {
     </div>
     <MobileNav onNavigate={navigate} active={activeNav}/>
     {sessionDialog}
-    {badgesOpen&&session&&<BadgeCollection key={owner} awards={badges.awards} total={badges.total} startedAt={badges.startedAt} loading={badges.loading} error={badges.error} onRetry={badges.refresh} onClose={()=>setBadgesOpen(false)}/>}
+    {badgesOpen&&session&&<BadgeCollection key={owner} awards={badges.awards} total={badges.total} startedAt={badges.startedAt} presenceInfo={badges.presenceInfo} geoEnabled={badges.geoEnabled} geoMessage={badges.geoMessage} onEnablePresence={badges.enablePresence} onDisablePresence={badges.disablePresence} onCheckPresence={badges.checkPresence} loading={badges.loading} error={badges.error} onRetry={badges.refresh} onClose={()=>setBadgesOpen(false)}/>}
     {badges.award&&!achievement.event&&<BadgeDialog key={`${owner}:${badges.award.id}`} award={badges.award} onClose={badges.close} onPresented={badges.presented} celebrate/>}
     {todayDetail&&session&&stats&&<TodayDetails scope={todayDetail} stats={stats} services={data.services} date={data.today} department={department} offline={connection==='offline'} onClose={()=>setTodayDetail(null)}/>}
     {achievement.event&&<GoalAchievementDialog key={achievement.event.id} event={achievement.event} onClose={achievement.close}/>}

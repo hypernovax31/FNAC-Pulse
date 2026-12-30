@@ -2,6 +2,8 @@ import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from 
 import {Award,Zap,Landmark,Cpu,PartyPopper,Utensils,Target,Trophy,Flame,Wrench,Turtle,Clapperboard,Share2,Lock} from 'lucide-react';
 import {Modal} from './Admin';
 import {api} from './api';
+import {presenceConsent,savePresenceConsent,requestPresencePosition,PRESENCE_MESSAGES} from './presence-client.js';
+import {presenceArtwork} from './geo-presence.js';
 import {BADGES,CUMUL_BADGE_IDS,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
 import {medalDate,EMBLEM_PATHS} from './medal-art.js';
 import {createMedalRenderer} from './medal-renderer.js';
@@ -9,6 +11,8 @@ import {createMedalMotion} from './medal-motion.js';
 import {animateGoalSpring,reducedCelebrationMotion} from './goal-celebration.js';
 const ICONS={bolt:Zap,pillar:Landmark,chip:Cpu,hat:PartyPopper,menu:Utensils,target:Target,double:Trophy,triple:Trophy,gauge:Flame,swiss:Wrench,turtle:Turtle,clap:Clapperboard};
 export function MedalEmblem({badge,size=64}){
+ const artwork=badge.artwork||presenceArtwork(badge,{});
+ if(artwork)return <span className={`medal-calendar-logo calendar-${artwork.kind}`}><strong>{artwork.main}</strong><small>{artwork.year}</small></span>;
  const Icon=ICONS[badge.icon];
  if(EMBLEM_PATHS[badge.icon]&&!Icon)return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS[badge.icon].map((d,i)=><path key={i} d={d}/>)}</svg>;
  return Icon?<Icon size={size} strokeWidth={1.5} aria-hidden="true"/>:<span className="medal-number" aria-hidden="true">{badge.icon}</span>;
@@ -33,7 +37,7 @@ export function Medal({badge,award}){
     onPointerMove={e=>{if(e.isPrimary!==false)motion.current?.move(e.clientX,e.clientY)}}
     onPointerUp={()=>motion.current?.end()} onPointerCancel={()=>motion.current?.end(true)} onLostPointerCapture={()=>motion.current?.end(true)}>
     <canvas ref={canvas} className="medal-metal-canvas" aria-hidden="true"/>
-    <div aria-hidden="true" className={`medal-object metal-${badge.metal}${pose.moving?' is-dragging':''}`} style={{transform:`rotateX(${pose.tilt}deg) rotateY(${pose.angle}deg)`, '--glint':`${50+Math.sin(pose.angle*Math.PI/180)*45}%`}}>
+    <div aria-hidden="true" className={`medal-object metal-${badge.metal}${badge.metal==='heirloom'?' is-jewelled':''}${pose.moving?' is-dragging':''}`} style={{transform:`rotateX(${pose.tilt}deg) rotateY(${pose.angle}deg)`, '--glint':`${50+Math.sin(pose.angle*Math.PI/180)*45}%`}}>
       {Array.from({length:64},(_,i)=><i key={i} className="medal-edge" style={{'--edge':`${i*5.625}deg`}}/>)}
       <div className="medal-face medal-front"><div className="medal-inner"><span className="medal-brand">FNAC PULSE</span><div className="medal-logo"><MedalEmblem badge={badge} size={76}/></div><strong className="medal-title">{badge.name}</strong><span className="medal-indication">{badge.short}</span>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}</div></div>
       <div className="medal-face medal-back"><div className="medal-inner medal-engraving"><span className="medal-brand">{badge.name}</span><div className="medal-owner"><strong>{award.sellerName}</strong><span className="medal-store">{award.storeName}</span></div><div className="medal-divider"/><time dateTime={award.obtainedAt}>{date}<br/>{time}</time>{badge.edition&&<span className="medal-edition">{badge.edition}</span>}<span className="medal-signature">{award.timeZone?'HEURE DU MAGASIN':'HEURE DE PARIS'}</span></div></div>
@@ -73,7 +77,7 @@ export function BadgeDialog({award,onClose,celebrate=false,onPresented}){
   <BadgeShareButton badge={badge} award={award}/>
  </Modal>;
 }
-export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
+export function BadgeCollection({awards,total,loading,error,onRetry,onClose,presenceInfo,geoEnabled=false,geoMessage='',onEnablePresence,onDisablePresence,onCheckPresence}){
  const [selected,setSelected]=useState(null),earned=[...new Map(awards.map(a=>[a.id,a])).values()],count=medalCount(awards),nextRank=nextBadgeRank(count),collection=useRef(null),scrollPosition=useRef(0),lastTile=useRef(null);
  useLayoutEffect(()=>{
   if(selected||!collection.current)return;
@@ -93,16 +97,24 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
   <div ref={collection} className="badge-collection">
   <div className="badge-rank"><Award size={25}/><div><strong>{badgeRank(count)}</strong><span>{count} médaille{count!==1?'s':''} gagnée{count!==1?'s':''} · {total} vente{total>1?'s':''} comptabilisée{total>1?'s':''}</span><small>Chaque médaille compte, éditions comprises.{nextRank?` ${nextRank[1]} à ${nextRank[0]} médailles.`:''}</small></div></div>
 
+  {presenceInfo&&<section className="badge-presence-panel" aria-label="Présence en magasin">
+   <h3>Mes présences en magasin</h3>
+   <p>Une ouverture personnelle, un jour prévu au planning admin et une position confirmée dans un rayon de 200 m : ta journée compte une seule fois. Aucune vente nécessaire.</p>
+   <p className="badge-presence-status" role="status">{geoMessage||PRESENCE_MESSAGES[presenceInfo.status]||''}</p>
+   <div className="presence-progress">{presenceInfo.progress?.map(p=><div key={p.kind}><strong>{p.kind==='week'?'Semaine':p.kind==='month'?'Mois':'Année'}</strong><span>{p.count} / {p.target} jours validés</span><small>{p.label}{!p.eligible?' · Suivi commencé en cours de période : médaille accessible à la prochaine période complète.':''}</small></div>)}</div>
+   {!geoEnabled?<button type="button" className="outline-button" onClick={onEnablePresence} disabled={!presenceInfo.storeReady}>Activer la présence géolocalisée</button>:<div className="presence-actions"><button type="button" className="outline-button" onClick={onCheckPresence} disabled={loading||presenceInfo.status==='validated'||!presenceInfo.isWorkday||!presenceInfo.storeReady}>Vérifier ma présence</button><button type="button" className="text-button" onClick={onDisablePresence}>Désactiver</button></div>}
+   <small>En activant, tu autorises une vérification GPS à l’ouverture ou au retour dans la PWA. Pas de suivi en arrière-plan. Position utilisée uniquement pour vérifier le périmètre : seules la date et la validation sont conservées, jamais tes coordonnées. Refuser ne bloque pas l’application.</small>
+  </section>}
   {loading&&<p role="status">Actualisation de la collection…</p>}
   {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={onRetry}>Réessayer</button></p>}
-  <p className="badge-reward-policy">Une vente, une médaille : si plusieurs défis sont remplis, les autres récompenses attendent une prochaine vente confirmée. Le badge offert chaque semaine et les médailles de présence sont indépendants des ventes.</p>
-  {[{title:'Les grandes collections de ventes',models:CUMUL_BADGE_IDS.map(id=>BADGES.find(b=>b.id===id)),cumul:true},{title:'Les défis et rendez-vous',models:BADGES.filter(b=>!CUMUL_BADGE_IDS.includes(b.id)&&!b.retired&&b.repeat!=='podium')},{title:'Le podium du samedi · 19 h au magasin',description:'Ventes confirmées du lundi au samedi à 19 h, heure locale, par département. Les places sont partagées en cas d’égalité ; les rangs suivants sont sautés. Sans vente, pas de médaille de podium.',models:BADGES.filter(b=>b.repeat==='podium')},{title:'Médailles souvenirs',models:BADGES.filter(b=>b.retired&&earned.some(a=>(a.badgeId||a.id)===b.id))}].filter(group=>group.models.length).map(group=><section className="badge-section" key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.description&&<p className="badge-reward-policy">{group.description}</p>}
+  <p className="badge-reward-policy">Une vente, une médaille : si plusieurs défis sont remplis, les autres récompenses attendent une prochaine vente confirmée. Les médailles de présence et de podium sont indépendantes des ventes qui débloquent les autres badges.</p>
+  {[{title:'Les grandes collections de ventes',models:CUMUL_BADGE_IDS.map(id=>BADGES.find(b=>b.id===id)),cumul:true},{title:'Les défis et rendez-vous',models:BADGES.filter(b=>!CUMUL_BADGE_IDS.includes(b.id)&&!b.retired&&b.repeat!=='podium')},{title:'Le podium du samedi',description:'Les ventes confirmées, du lundi au samedi à 19 h, heure locale, sont présentées par département ; les places sont partagées en cas d’égalité.',models:BADGES.filter(b=>b.repeat==='podium')},{title:'Médailles souvenirs',models:BADGES.filter(b=>b.retired&&earned.some(a=>(a.badgeId||a.id)===b.id))}].filter(group=>group.models.length).map(group=><section className="badge-section" key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.description&&<p className="badge-reward-policy">{group.description}</p>}
   <div className={`badge-collection-grid${group.cumul?' badge-cumul-grid':''}`}>{group.models.flatMap(model=>{
    const matches=earned.filter(a=>(a.badgeId||a.id.split(':')[0])===model.id).sort((a,b)=>(b.periodStart||b.obtainedAt).localeCompare(a.periodStart||a.obtainedAt));
    return (matches.length?matches:[null]).map(award=>{
     const b=award?badgeForAward(award):model;
     return <button type="button" key={b.id} className={`badge-tile${award?' is-earned':''}`} disabled={!award} data-badge-id={b.id} onClick={event=>examine(award,event)} aria-label={`${b.name}${b.edition?` · ${b.edition}`:''} — ${award?'obtenu, examiner le médaillon':'verrouillé'}`}>
-     <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong>{b.podium&&<span className="badge-edition-label">{b.departmentName}</span>}{b.edition&&<span className="badge-edition-label">{b.edition}</span>}<small>{b.rule}</small>{!award&&b.repeat&&<span className="badge-repeat-label">Nouvelle édition {b.repeat==='week'?'chaque semaine':b.repeat==='fortnight'?'chaque quinzaine':b.repeat==='month'?'chaque mois':b.repeat==='podium'?'chaque samedi à 19 h':'chaque trimestre'}</span>}<span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
+     <span className={`badge-mini metal-${b.metal}`}><MedalEmblem badge={b} size={38}/>{!award&&<Lock className="badge-lock" size={15}/>}</span><strong>{b.name}</strong>{b.podium&&<span className="badge-edition-label">{b.departmentName}</span>}{b.edition&&<span className="badge-edition-label">{b.edition}</span>}<small>{b.rule}</small>{!award&&b.repeat&&<span className="badge-repeat-label">Nouvelle édition {b.repeat==='week'?'chaque semaine':b.repeat==='fortnight'?'chaque quinzaine':b.repeat==='month'?'chaque mois':b.repeat==='podium'?'chaque samedi à 19 h':b.repeat==='year'?'chaque année':'chaque trimestre'}</span>}<span className="badge-earned-label">{award?'Détail du médaillon':'À débloquer'}</span>
     </button>;
    });
   })}</div></section>)}
@@ -112,17 +124,27 @@ export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
 function seenKey(owner,id){return `fnac-pulse-badge-seen:${LEGACY_BADGE_IDS.includes(id)?'':'v2:'}${owner}:${id}`;}
 function wasSeen(owner,id){try{return localStorage.getItem(seenKey(owner,id))==='1';}catch{return false;}}
 export function useBadges({enabled,owner,signal,goalsSignal,day,canPresent=true}){
- const [state,setState]=useState({owner:'',awards:[],total:0,startedAt:null,error:'',loading:false}),[current,setCurrent]=useState(null),seen=useRef(new Set()),version=useRef(0),flight=useRef(false),ownerRef=useRef(owner);
+ const [geoEnabled,setGeoEnabled]=useState(()=>presenceConsent(owner)),[geoMessage,setGeoMessage]=useState(''),geoRef=useRef({owner,enabled:presenceConsent(owner),attempt:0});
+ const [state,setState]=useState({owner:'',awards:[],total:0,startedAt:null,presenceInfo:null,error:'',loading:false}),[current,setCurrent]=useState(null),seen=useRef(new Set()),version=useRef(0),flight=useRef(false),ownerRef=useRef(owner);
  ownerRef.current=owner;
- const refresh=useCallback(async()=>{
+ const refresh=useCallback(async({locate=false}={})=>{
   if(!enabled||!owner||flight.current||document.visibilityState==='hidden')return;
   const id=version.current;flight.current=true;setState(s=>s.owner===owner?{...s,loading:true}:s);
-  try{const data=await api('/api/badges/check',{method:'POST',body:{presence:true,catalogVersion:3}});if(id!==version.current||ownerRef.current!==owner)return;
-   setState({owner,awards:Array.isArray(data.awards)?data.awards:[],total:data.total||0,startedAt:data.startedAt,error:'',loading:false});
+  try{let data=await api('/api/badges/check',{method:'POST',body:{presence:true,catalogVersion:4}});if(id!==version.current||ownerRef.current!==owner)return;
+   const consent=geoRef.current;
+   if(consent.owner===owner&&consent.enabled&&data.presenceInfo?.isWorkday&&data.presenceInfo?.storeReady&&data.presenceInfo.status!=='validated'&&(locate||Date.now()-consent.attempt>900000)){
+    consent.attempt=Date.now();setGeoMessage('Vérification de ta présence…');
+    try{const location=await requestPresencePosition();
+     if(id!==version.current||ownerRef.current!==owner||!geoRef.current.enabled||geoRef.current.owner!==owner||document.visibilityState==='hidden'){if(id===version.current)setState(s=>({...s,loading:false}));return;}
+     data=await api('/api/badges/check',{method:'POST',body:{presence:true,catalogVersion:4,location}});setGeoMessage('');
+    }catch(e){if(id===version.current)setGeoMessage(e.message);}
+   }
+   if(id!==version.current||ownerRef.current!==owner)return;
+   setState({owner,awards:Array.isArray(data.awards)?data.awards:[],total:data.total||0,startedAt:data.startedAt,presenceInfo:data.presenceInfo||null,error:'',loading:false});
   }catch(e){if(id===version.current)setState(s=>({...s,owner,loading:false,error:e.message||'Badges indisponibles.'}));}
   finally{if(id===version.current)flight.current=false;}
  },[enabled,owner]);
- useEffect(()=>{version.current++;flight.current=false;setCurrent(null);setState({owner,awards:[],total:0,startedAt:null,error:'',loading:false});if(!enabled)return;void refresh();const sync=()=>void refresh();const timer=setInterval(sync,60000);window.addEventListener?.('online',sync);document.addEventListener?.('visibilitychange',sync);return ()=>{version.current++;flight.current=false;clearInterval(timer);window.removeEventListener?.('online',sync);document.removeEventListener?.('visibilitychange',sync)};},[enabled,owner,day,refresh]);
+ useEffect(()=>{version.current++;flight.current=false;geoRef.current={owner,enabled:presenceConsent(owner),attempt:0};setGeoEnabled(geoRef.current.enabled);setGeoMessage('');setCurrent(null);setState({owner,awards:[],total:0,startedAt:null,presenceInfo:null,error:'',loading:false});if(!enabled)return;void refresh();const sync=()=>void refresh({locate:true});const timer=setInterval(()=>void refresh(),60000);window.addEventListener?.('online',sync);document.addEventListener?.('visibilitychange',sync);return ()=>{version.current++;flight.current=false;clearInterval(timer);window.removeEventListener?.('online',sync);document.removeEventListener?.('visibilitychange',sync)};},[enabled,owner,day,refresh]);
  useEffect(()=>{if(!enabled)return;const timer=setTimeout(()=>void refresh(),6700);return ()=>clearTimeout(timer)},[enabled,signal,goalsSignal,refresh]);
  useEffect(()=>{
   if(!enabled||!canPresent||current||state.owner!==owner)return;
@@ -130,5 +152,7 @@ export function useBadges({enabled,owner,signal,goalsSignal,day,canPresent=true}
   setCurrent({owner,award:next});
  },[enabled,canPresent,current,state,owner]);
  const valid=state.owner===owner;
- return {...(valid?state:{awards:[],total:0,startedAt:null,error:'',loading:false}),award:enabled&&canPresent&&current?.owner===owner?current.award:null,close:()=>setCurrent(null),presented:award=>{seen.current.add(seenKey(owner,award.id));try{localStorage.setItem(seenKey(owner,award.id),'1')}catch{}},refresh};
+ const enablePresence=()=>{savePresenceConsent(owner,true);geoRef.current={owner,enabled:true,attempt:0};setGeoEnabled(true);setGeoMessage('');void refresh({locate:true});};
+ const disablePresence=()=>{savePresenceConsent(owner,false);geoRef.current.enabled=false;setGeoEnabled(false);setGeoMessage('Vérifications désactivées. Les journées déjà validées sont conservées.');};
+ return {geoEnabled:valid&&geoEnabled,geoMessage:valid?geoMessage:'',enablePresence,disablePresence,checkPresence:()=>{setGeoMessage('');void refresh({locate:true});},...(valid?state:{awards:[],total:0,startedAt:null,error:'',loading:false}),award:enabled&&canPresent&&current?.owner===owner?current.award:null,close:()=>setCurrent(null),presented:award=>{seen.current.add(seenKey(owner,award.id));try{localStorage.setItem(seenKey(owner,award.id),'1')}catch{}},refresh};
 }

@@ -8,6 +8,7 @@ import { validGoalValues, validWorkdays, normalizeWorkdays, goalTargets } from '
 import { updateGoalEntry } from '../src/goal-policy.js';
 import { achievementMessage,reachedDailyGoals } from '../src/goal-achievement.js';
 import {updateBadgeProgress,LEGACY_BADGE_IDS} from '../src/badges.js';
+import {updateGeoPresence} from '../src/geo-presence.js';
 import {podiumLaunch,enqueuePodium,schedulePodiums,processPodium} from './podium.js';
 import {scheduleHistory} from '../src/badge-calendar.js';
 import { saleMessage } from '../src/sale-message.js';
@@ -1210,6 +1211,14 @@ export function createWorker(deps={}) {
     catch(e){if(conflict(e))fail(409,'Une modification simultanée a eu lieu. Réessayez.');throw e;}
     return {ok:true};
   }
+  async function updateStoreCoordinates(db,body){
+    const lat=body.lat,lon=body.lon;
+    if(typeof lat!=='number'||typeof lon!=='number'||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)fail(400,'Coordonnées GPS invalides.');
+    const c=await catalog(db),d=structuredClone(c.data),store=d.stores.find(s=>s.id===body.storeId);if(!store||!validStore(d,body.storeId))fail(400,'Magasin invalide.');
+    if((store.lat??null)!==(body.expectedLat??null)||(store.lon??null)!==(body.expectedLon??null))fail(409,'Les coordonnées ont changé. Actualisez avant de réessayer.');
+    store.lat=lat;store.lon=lon;
+    try{await db.commit([db.write('pulse/catalog',withFlags(d),precondition(c))]);}catch(e){if(conflict(e))fail(409,'Une modification simultanée a eu lieu. Réessayez.');throw e;}return {ok:true};
+  }
   async function addStore(db,body) {
     const c=await catalog(db),d=structuredClone(c.data),name=cleanName(body.name),lat=body.lat,lon=body.lon;
     const empty=(lat===''||lat==null)&&(lon===''||lon==null);
@@ -2195,6 +2204,8 @@ export function createWorker(deps={}) {
     if(!edition){try{await db.commit([db.write(editionPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}edition=await db.get(editionPath);}
     const policyPath='pulseBadgeConfig/reward-policy-v3';let policy=await db.get(policyPath);
     if(!policy){try{await db.commit([db.write(policyPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}policy=await db.get(policyPath);}
+    const geoPath='pulseBadgeConfig/geo-presence-v1';let geoLaunch=await db.get(geoPath);
+    if(!geoLaunch){try{await db.commit([db.write(geoPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}geoLaunch=await db.get(geoPath);}
     const body=await readBody(req),expandedAt=edition.data.startedAt;
     const startedAt=launch.data.startedAt,day=today(),path=`pulseBadges/${s.claims.sub}`;
     for(let attempt=0;attempt<4;attempt++){
@@ -2207,9 +2218,11 @@ export function createWorker(deps={}) {
         const last=batch.at(-1);afterDate=last.data.businessDate;afterId=last.id;
       }
       if(!complete)fail(503,'Progression des badges temporairement indisponible. Vos ventes restent enregistrées.');
-      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,rewardPolicyAt:policy.data.startedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
+      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,geoRequired:true,rewardPolicyAt:policy.data.startedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
+      const geo=updateGeoPresence(prior?.data||{},{store:s.catalog.stores.find(x=>x.id===storeId),workdays:goalDoc?.data.workdays,workdaysHistory:goalDoc?.data.workdaysHistory||[],position:body.location,now:Date.now(),startedAt:geoLaunch.data.startedAt,grant:(id,at,extra)=>{if(state.awards[id])return;state.awards[id]={id,obtainedAt:new Date(at).toISOString(),validatedAt:new Date().toISOString(),sellerName:String(person.name||'').trim().split(/\s+/)[0],storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId,...extra};}});
+      const presenceInfo=geo.presenceInfo;delete geo.presenceInfo;Object.assign(state,geo);
       Object.assign(state.awards,podiumCollection?.data.awards||{});
-      const result={awards:Object.values(state.awards).filter(a=>(body.catalogVersion>=3||(body.catalogVersion===2&&!a.badgeId?.startsWith('podium-'))||LEGACY_BADGE_IDS.includes(a.id))),total:state.total,startedAt:new Date(startedAt).toISOString()};
+      const result={awards:Object.values(state.awards).filter(a=>(body.catalogVersion>=4||(body.catalogVersion===3&&a.badgeId!=='attendance-year')||(body.catalogVersion===2&&a.badgeId!=='attendance-year'&&!a.badgeId?.startsWith('podium-'))||LEGACY_BADGE_IDS.includes(a.id))),total:state.total,startedAt:new Date(startedAt).toISOString(),presenceInfo};
       if(prior&&JSON.stringify(state)===JSON.stringify(prior.data))return result;
       try{
         await db.commit([...saleAuthorizationChecks(db,s),db.verify(salesMarkerPath(storeId),precondition(marker)),db.verify(guardPath(storeId),precondition(guard)),db.verify(`pulseGoals/${await sellerUid(storeId,sellerId)}`,precondition(goalDoc)),db.write(path,state,precondition(prior))]);return result;
@@ -2307,6 +2320,7 @@ export function createWorker(deps={}) {
       if(method==='GET'&&path==='/api/admin/sales/history')return adminSalesHistory(db,Object.fromEntries(url.searchParams));
       if(method==='POST'&&path==='/api/admin/sales/add-correction')return addAdminSales(db,await readBody(req));
       if(method==='POST'&&path==='/api/admin/sales/correct')return correctAdminSales(db,await readBody(req));
+      if(method==='POST'&&path==='/api/admin/stores/coordinates')return updateStoreCoordinates(db,await readBody(req));
       if(method==='POST'&&path==='/api/admin/stores')return addStore(db,await readBody(req));
       if(method==='POST'&&path==='/api/admin/adjust')return adjust(db,await readBody(req));
       const entity=path.match(/^\/api\/admin\/entities\/(sellers|services)(?:\/(\d+))?$/);

@@ -23,7 +23,7 @@ test('Ni contrôle répété ni vente passée ne débloquent une médaille diff�
 });
 test('Descriptions validées, titre, vocabulaire et métronome archivé',()=>{
  const b=id=>BADGES.find(b=>b.id===id);assert.match(b('speed').rule,/FnacShop/);assert.equal(b('smoke').name,'Le compteur surchauffe');assert.equal(b('metronome').retired,true);
- assert(BADGES.every(b=>!/pi[eè]ces?/i.test(b.name+' '+b.rule)));assert.match(b('weekly-piece').rule,/prochaine ouverture/);
+ assert(BADGES.every(b=>!/pi[eè]ces?/i.test(b.name+' '+b.rule)));assert.match(b('weekly-piece').rule,/200 mètres/);
 });
 test('Intégration : file privée persistante, absence de gain sans nouvelle vente, historiques préservés',()=>{
  const opts={date:'2026-10-26',startedAt:start,expandedAt:start,rewardPolicyAt:start,now:start+600000,sellerId:1,storeId:'A',sellerName:'Florent',storeName:'Fnac',departmentId:'tech',serviceIds:[1],workdays:[1,2,3,4,5],goals:{s1:{day:1}},presence:true};

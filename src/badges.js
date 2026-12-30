@@ -1,3 +1,4 @@
+import {presenceArtwork} from './geo-presence.js';
 import {allocateBadgeRewards} from './badge-rewards.js';
 import {goalTargets,normalizeWorkdays} from './goals.js';
 import {updateExpandedBadges} from './badges-expanded.js';
@@ -17,7 +18,7 @@ export const BADGES=[
  {id:'steady',name:'La force tranquille',rule:'Atteindre une cible sur trois jours travaillés consécutifs.',icon:'turtle',metal:'bronze'},
  {id:'fifty',name:'Demi-centurion',rule:'Cumuler 50 ventes de services confirmées.',icon:'50',metal:'silver'},
  {id:'hundred',name:'Un centime de légende',rule:'Cumuler 100 ventes de services confirmées.',icon:'100',metal:'gold'},
- {id:'weekly-piece',name:'La médaille de la semaine',rule:'Une nouvelle édition offerte chaque semaine, même sans vente.',short:'ÉDITION HEBDOMADAIRE',icon:'compass',metal:'cobalt',repeat:'week'},
+ {id:'weekly-piece',name:'La médaille de la semaine',rule:'Une semaine au rendez-vous : ouvre la PWA chaque jour prévu au planning, à moins de 200 mètres du magasin, et décroche le platine !',short:'ÉDITION HEBDOMADAIRE',icon:'compass',metal:'platinum',repeat:'week'},
  {id:'weekly-ritual',name:'Le petit rituel',rule:'Enregistrer au moins une vente de service dans la semaine.',short:'1 VENTE · 1 SEMAINE',icon:'coffee',metal:'copper',repeat:'week'},
  {id:'weekly-contract',name:'Contrat rempli',rule:'Atteindre une cible hebdomadaire positive sur un service.',short:'OBJECTIF HEBDOMADAIRE',icon:'check',metal:'emerald',repeat:'week'},
  {id:'seven',name:'Sept à la maison',rule:'Réaliser 7 ventes de services dans une journée.',short:'7 VENTES · 1 JOUR',icon:'seven',metal:'rose'},
@@ -30,13 +31,14 @@ export const BADGES=[
  {id:'quarter-thousand',name:'Quart de millier',rule:'Cumuler 250 ventes de services confirmées.',short:'250 VENTES CONFIRMÉES',icon:'250',metal:'titanium'},
  {id:'half-thousand',name:'Le demi-millénaire',rule:'Cumuler 500 ventes de services confirmées.',short:'500 VENTES CONFIRMÉES',icon:'500',metal:'obsidian'},
  {id:'attendance-fortnight',name:'Le Badge de la quinzaine',rule:'Ouvrir la PWA chaque jour travaillé du 1 au 15, ou du 16 à la fin du mois.',short:'PRÉSENCE · QUINZAINE',icon:'calendar-half',metal:'rose',repeat:'fortnight'},
- {id:'attendance-month',name:'Le médaillon du Mois',rule:'Ouvrir la PWA chaque jour travaillé d’un mois civil entier.',short:'PRÉSENCE · MOIS COMPLET',icon:'moon',metal:'emerald',repeat:'month'},
+ {id:'attendance-month',name:'Le médaillon du Mois',rule:'Ouvrir la PWA chaque jour travaillé d’un mois civil entier.',short:'PRÉSENCE · MOIS COMPLET',icon:'moon',metal:'gold',repeat:'month'},
  {id:'attendance-quarter',name:'La médaille du Trimestre',rule:'Ouvrir la PWA chaque jour travaillé des 3 mois d’un trimestre civil.',short:'PRÉSENCE · TRIMESTRE',icon:'orbit',metal:'titanium',repeat:'quarter'},
  {id:'hour-sprinter',name:'Sprinteur de l’heure',rule:'Réaliser 5 ventes de services dans une fenêtre glissante de 60 minutes.',short:'5 VENTES · 60 MIN',icon:'stopwatch',metal:'cobalt'},
  {id:'hour-champion',name:'Champion de l’heure',rule:'Réaliser 10 ventes de services dans une fenêtre glissante de 60 minutes.',short:'10 VENTES · 60 MIN',icon:'crown-clock',metal:'obsidian'},
- {id:'podium-1',name:'L’or du podium',rule:'Ta semaine brille au sommet : termine 1er de ton département au magasin, du lundi au samedi à 19 h, heure locale !',short:'1ER · PODIUM HEBDOMADAIRE',icon:'podium-gold',metal:'gold',repeat:'podium'},
- {id:'podium-2',name:'L’argent du podium',rule:'Une semaine qui vaut de l’argent : termine 2e de ton département au magasin, du lundi au samedi à 19 h, heure locale !',short:'2E · PODIUM HEBDOMADAIRE',icon:'podium-silver',metal:'silver',repeat:'podium'},
- {id:'podium-3',name:'Le bronze du podium',rule:'Une place sur le podium, ça se collectionne : termine 3e de ton département au magasin, du lundi au samedi à 19 h, heure locale !',short:'3E · PODIUM HEBDOMADAIRE',icon:'podium-bronze',metal:'bronze',repeat:'podium'},
+ {id:'podium-1',name:'L’or du podium',rule:'Ta semaine brille au sommet : termine 1er en services de ton département sur l’ensemble de la semaine.',short:'1ER · PODIUM HEBDOMADAIRE',icon:'podium-gold',metal:'gold',repeat:'podium'},
+ {id:'podium-2',name:'L’argent du podium',rule:'Une semaine qui vaut de l’argent : termine 2ème en services de ton département sur l’ensemble de la semaine.',short:'2E · PODIUM HEBDOMADAIRE',icon:'podium-silver',metal:'silver',repeat:'podium'},
+ {id:'podium-3',name:'Le bronze du podium',rule:'Une place sur le podium, ça se collectionne : termine 3ème en services de ton département sur l’ensemble de la semaine.',short:'3E · PODIUM HEBDOMADAIRE',icon:'podium-bronze',metal:'bronze',repeat:'podium'},
+ {id:'attendance-year',name:'La médaille de l’année',rule:'Une année qui se grave : ouvre la PWA en magasin chaque jour prévu au planning pour gagner ta médaille sertie de pierres précieuses !',short:'PRÉSENCE · ANNÉE COMPLÈTE',icon:'gem',metal:'heirloom',repeat:'year'},
 ];
 export const CUMUL_BADGE_IDS=['fifty','hundred','quarter-thousand','half-thousand'];
 const DESCRIPTIONS={
@@ -54,7 +56,7 @@ const DESCRIPTIONS={
  steady:'Atteins une cible quotidienne sur chacun de tes 3 jours travaillés consécutifs : sans faire de bruit, tu fais du chemin !',
  fifty:'Cumule 50 ventes de services : cinquante bonnes raisons d’être fier de ton parcours !',
  hundred:'Cumule 100 ventes de services : le compte est rond, et ta collection prend du galon !',
- 'weekly-piece':'Une nouvelle semaine, un nouveau badge : découvre-le à ta prochaine ouverture !',
+ 'weekly-piece':'Une semaine au rendez-vous : ouvre la PWA chaque jour prévu au planning, à moins de 200 mètres du magasin, et décroche le platine !',
  'weekly-ritual':'Une vente de service dans la semaine suffit : un petit geste pour le compteur, une nouvelle médaille pour ta collection !',
  'weekly-contract':'Atteins une cible hebdomadaire de service : ta mission de la semaine se transforme en médaille de collection !',
  seven:'Réalise 7 ventes de services dans la journée : le chiffre porte-bonheur vient de trouver sa place dans ta collection !',
@@ -66,7 +68,7 @@ const DESCRIPTIONS={
  'quarter-thousand':'Cumule 250 ventes de services : petit à petit, tu construis une sacrée légende !',
  'half-thousand':'Cumule 500 ventes de services : à ce niveau-là, ton compteur mérite son propre tapis rouge !',
  'attendance-fortnight':'Du 1er au 15, ou du 16 à la fin du mois, ouvre la PWA chaque jour travaillé : une quinzaine au calendrier, un nouveau souvenir à collectionner !',
- 'attendance-month':'Ouvre la PWA chaque jour travaillé d’un mois civil entier : un mois de rendez-vous, et te voilà dans le métal !',
+ 'attendance-month':'Un mois qui vaut de l’or : ouvre la PWA en magasin chaque jour prévu au planning, dans un rayon de 200 mètres, et complète ta collection !',
  'attendance-quarter':'Ouvre la PWA chaque jour travaillé d’un trimestre civil : trois mois dans le rythme, une fidélité qui mérite d’être gravée !',
  'hour-sprinter':'Réalise 5 ventes de services en 60 minutes : une belle accélération, une médaille à la clé !',
  'hour-champion':'Réalise 10 ventes de services en 60 minutes : quelle heure de gloire pour ta collection !',
@@ -82,10 +84,10 @@ export function medalCount(awards){return new Set((awards||[]).map(a=>a.id)).siz
 export function nextBadgeRank(count){return RANKS.find(([n])=>n>count)||null;}
 export function badgeForAward(award){
  const model=BADGES.find(b=>b.id===(award.badgeId||award.id.split(':')[0]));if(!model)return null;
- const metals=['cobalt','rose','emerald','titanium','copper','obsidian','gold','silver'];
- const icons=['compass','sparkle','gem','sun','leaf','orbit','star','mountain'];
- const variant=Number(award.variant)||0;
- return {...model,id:award.id,modelId:model.id,edition:award.edition||'',...(model.repeat==='podium'?{short:`${award.rank===1?'1ER':`${award.rank}E`}${award.tied?' EX ÆQUO':''} · ${award.score} VENTES`,podium:true,tied:award.tied,departmentName:award.departmentName}:{}),...(model.id==='weekly-piece'?{metal:metals[variant%metals.length],icon:icons[variant%icons.length]}:{})};
+ const historical=!award.geoPresence&&['weekly-piece','attendance-month'].includes(model.id);
+ const artwork=historical?null:presenceArtwork({...model,modelId:model.id},award);
+ const variant=Number(award.variant)||0,metals=['cobalt','rose','emerald','titanium','copper','obsidian','gold','silver'],icons=['compass','sparkle','gem','sun','leaf','orbit','star','mountain'];
+ return {...model,id:award.id,modelId:model.id,edition:award.edition||'',historical,...(historical?{metal:model.id==='weekly-piece'?metals[variant%metals.length]:'emerald',...(model.id==='weekly-piece'?{icon:icons[variant%icons.length]}:{})}:{}),...(artwork?{artwork,metal:artwork.metal}:{}),...(!award.geoPresence&&['weekly-piece','attendance-month'].includes(model.id)?{rule:'Édition historique obtenue avant la nouvelle règle de présence géolocalisée. Ta médaille reste dans ta collection.'}:{}),...(model.repeat==='podium'?{short:`${award.rank===1?'1ER':`${award.rank}E`}${award.tied?' EX ÆQUO':''} · ${award.score} VENTES`,podium:true,tied:award.tied,departmentName:award.departmentName}:{})};
 }
 export function consecutiveDays(days,date,workdays,predicate){
  const schedule=normalizeWorkdays(workdays);let streak=0;
@@ -119,7 +121,7 @@ export function badgeDay(sales,{date,goals,workdays,departmentId}){
  }
  return {date,count:rows.length,services:Object.keys(counts).map(Number),reached:reached.size,speed,exact,overclock,smoke,events,serviceFirstAt,reachedAt,lastAt:rows.length?Date.parse(rows.at(-1).createdAt):null,firstAt:rows.length?Date.parse(rows[0].createdAt):null};
 }
-export function updateBadgeProgress(previous,{sales,date,goals,workdays,departmentId,serviceIds,startedAt,now,sellerName,storeName,storeId,sellerId,expandedAt=Infinity,presence=false,workdaysHistory=[],rewardPolicyAt=Infinity}){
+export function updateBadgeProgress(previous,{sales,date,goals,workdays,departmentId,serviceIds,startedAt,now,sellerName,storeName,storeId,sellerId,expandedAt=Infinity,presence=false,workdaysHistory=[],rewardPolicyAt=Infinity,geoRequired=false}){
  const state=previous||{},days={...(state.days||{})},awards={...(state.awards||{})};
  const valid=sales.filter(s=>Number(s.sellerId)===Number(sellerId)&&Number.isFinite(Date.parse(s.createdAt))&&Date.parse(s.createdAt)>=startedAt&&Date.parse(s.createdAt)<=now-6000);
  const dates=[...new Set([...valid.map(s=>s.businessDate),date,...Object.keys(days).filter(d=>d>= (state.through||date))])].filter(d=>d<=date&&/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
@@ -147,7 +149,7 @@ export function updateBadgeProgress(previous,{sales,date,goals,workdays,departme
  // Les agrégats des 45 derniers jours suffisent aux mois et séries ; total à vie conservé.
  const cutoff=new Date(date+'T12:00:00Z');cutoff.setUTCDate(cutoff.getUTCDate()-45);
  for(const d of Object.keys(days))if(d<cutoff.toISOString().slice(0,10))delete days[d];
- const expanded=Number.isFinite(expandedAt)?updateExpandedBadges(state,{sales:valid,date,goals,workdays,workdaysHistory,departmentId,expandedAt,now,presence,grant,total}):{};
+ const expanded=Number.isFinite(expandedAt)?updateExpandedBadges(state,{sales:valid,date,goals,workdays,workdaysHistory,departmentId,expandedAt,now,presence,grant,total,geoRequired}):{};
  const allocation=Number.isFinite(rewardPolicyAt)?allocateBadgeRewards(state,candidates,valid.filter(s=>!s.deletedAt&&s.source==='sale'&&saleDepartmentId(s)===departmentId),{now,policyAt:rewardPolicyAt,makeAward}):{};
  Object.assign(awards,allocation.awarded||{});delete allocation.awarded;
  return {...expanded,...allocation,days,total:Math.max(0,total),awards,through:date,startedAt};

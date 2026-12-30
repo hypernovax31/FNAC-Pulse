@@ -3,7 +3,7 @@ import {saleDepartmentId} from './departments.js';
 import {dateKey,shiftDate,weekStart,weekLabel,calendarPeriod,scheduledOn,periodWorkdays} from './badge-calendar.js';
 function previousWorked(date,history,workdays){for(let i=1;i<=14;i++){const d=shiftDate(date,-i);if(scheduledOn(d,history,workdays))return d;}return null;}
 function streak(days,date,history,workdays){let n=0;for(let i=0;i<45;i++){const d=shiftDate(date,-i);if(scheduledOn(d,history,workdays)){if(!days[d]?.count)break;n++;}}return n;}
-export function updateExpandedBadges(previous,{sales,date,goals,workdays,workdaysHistory,departmentId,expandedAt,now,presence,grant,total}){
+export function updateExpandedBadges(previous,{sales,date,goals,workdays,workdaysHistory,departmentId,expandedAt,now,presence,grant,total,geoRequired=false}){
  const enrolledAt=previous.enrolledAt??(previous.startedAt?Math.max(previous.startedAt,expandedAt):now),enrolledDate=dateKey(enrolledAt);
  const history=workdaysHistory?.length?workdaysHistory:[{from:'0000-01-01',days:normalizeWorkdays(workdays)}];
  const days={...(previous.expandedDays||{})},attendance={...(previous.attendance||{})};
@@ -42,7 +42,7 @@ export function updateExpandedBadges(previous,{sales,date,goals,workdays,workday
  const edition=(id,key,label,at,extra={})=>grant(`${id}:${key}`,at,{badgeId:id,edition:label,periodStart:key,...extra});
  // Une édition offerte pour chaque semaine depuis l'inscription au programme.
  // Les semaines sans ouverture sont récupérées à la prochaine connexion, jamais avant le lancement.
- for(let key=weekStart(enrolledDate);key<=weekStart(date);key=shiftDate(key,7))edition('weekly-piece',key,weekLabel(key),now,{periodEnd:shiftDate(key,6),variant:Math.floor(Date.parse(key)/604800000)%8});
+ if(!geoRequired)for(let key=weekStart(enrolledDate);key<=weekStart(date);key=shiftDate(key,7))edition('weekly-piece',key,weekLabel(key),now,{periodEnd:shiftDate(key,6),variant:Math.floor(Date.parse(key)/604800000)%8});
  for(const [key,week] of Object.entries(weeks)){
   const info={periodEnd:shiftDate(key,6)};
   if(week.count)edition('weekly-ritual',key,weekLabel(key),week.firstAt,info);
@@ -57,6 +57,7 @@ export function updateExpandedBadges(previous,{sales,date,goals,workdays,workday
  }
  for(const [threshold,id] of [[250,'quarter-thousand'],[500,'half-thousand']])if(total>=threshold&&rows.length)grant(id,Date.parse(rows[Math.max(0,rows.length-1-Math.max(0,total-threshold))].createdAt));
  for(const [kind,id] of [['fortnight','attendance-fortnight'],['month','attendance-month'],['quarter','attendance-quarter']]){
+  if(geoRequired&&kind==='month')continue;
   const periods=new Map(Object.keys(attendance).map(d=>{const p=calendarPeriod(d,kind);return [p.start,p]}));
   for(const period of periods.values()){
    if(previous.awards?.[`${id}:${period.start}`])continue;

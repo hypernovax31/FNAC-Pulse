@@ -30,6 +30,18 @@ function rememberTab(value){try{if(value)sessionStorage.setItem(ADMIN_TAB_KEY,va
 function rememberedStore() {try{return sessionStorage.getItem(MANAGED_STORE_KEY)||'';}catch{return '';}}
 function rememberStore(id) {try{if(id)sessionStorage.setItem(MANAGED_STORE_KEY,id);else sessionStorage.removeItem(MANAGED_STORE_KEY);}catch{}}
 
+function StorePresenceCoordinates({store,onSave,disabled}){
+ const [lat,setLat]=useState(store.lat??''),[lon,setLon]=useState(store.lon??'');
+ useEffect(()=>{setLat(store.lat??'');setLon(store.lon??'');},[store.id,store.lat,store.lon]);
+ return <details className="admin-add-store admin-presence-coordinates"><summary><strong>Présence en magasin · périmètre de 200 m</strong></summary>
+  <form className="store-form" onSubmit={e=>{e.preventDefault();if(!window.confirm(`Confirmer ces coordonnées comme centre du périmètre de présence de ${store.name} ?`))return;onSave({storeId:store.id,lat:Number(lat),lon:Number(lon),expectedLat:store.lat??null,expectedLon:store.lon??null});}}>
+   <p>Vérifiez que ces coordonnées désignent ce magasin précis, pas le centre de la ville ou de la région. Elles servent aux médailles de présence. Le rayon reste fixé à 200 mètres.</p>
+   <div className="admin-selects"><label><span className="form-label">Latitude du magasin</span><input className="text-input" aria-label="Latitude du magasin" type="number" min="-90" max="90" step="any" required value={lat} onChange={e=>setLat(e.target.value)} disabled={disabled}/></label><label><span className="form-label">Longitude du magasin</span><input className="text-input" aria-label="Longitude du magasin" type="number" min="-180" max="180" step="any" required value={lon} onChange={e=>setLon(e.target.value)} disabled={disabled}/></label></div>
+   <button className="primary-button" disabled={disabled}>Valider les coordonnées</button>
+  </form>
+ </details>;
+}
+
 function Modal({title,subtitle,onClose,children,wide=false,fixedTabs=false,toolbar=null}) {
   const dialog=useRef(null),close=useRef(onClose);
   close.current=onClose;
@@ -482,6 +494,7 @@ function AdminContent({onClose,data,session,onChanged}) {
           <p id="admin-store-search-hint">{storeDraftUnselected?(adminStoreName?`Magasin toujours géré : ${adminStoreDisplay}. Choisissez un résultat pour changer.`:'Choisissez un magasin dans les résultats.'):'Dans cet onglet, ce choix reste mémorisé jusqu’à votre déconnexion administrateur et s’applique aux ventes, objectifs, vendeurs, services et codes PIN.'}</p>
           {data.stores.find(s=>s.id===adminStore)?.directoryStatus==='regional-choice'&&<p className="regional-choice-notice">Mention régionale sans magasin précis : les bilans sont communs et les notifications partagées entre vendeurs d’un même département. Ajoutez des magasins distincts si nécessaire.</p>}
         </div>
+        {CLOUD&&adminStore&&data.stores.find(s=>s.id===adminStore)&&<StorePresenceCoordinates key={adminStore} store={data.stores.find(s=>s.id===adminStore)} disabled={busy} onSave={body=>run(()=>api('/api/admin/stores/coordinates',{method:'POST',token,body}),'Coordonnées du magasin mises à jour.')}/>}
         <details className="admin-add-store">
           <summary><span className="admin-add-store-copy"><strong>Ajouter un magasin</strong><small>Un magasin absent de la liste ? Ajoutez-le à votre espace.</small></span><ChevronDown size={18} aria-hidden="true"/></summary>
           <form className="store-form" onSubmit={e=>{e.preventDefault();run(async()=>{await api('/api/admin/stores',{method:'POST',token,body:newStore});setNewStore({name:'',lat:'',lon:''});},'Magasin ajouté.')}}>

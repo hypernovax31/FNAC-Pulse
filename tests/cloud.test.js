@@ -2833,13 +2833,13 @@ test('Badges privés : validation serveur, gravure, simultanéité, période de 
  assert.equal(a.body.total,2);assert.deepEqual(a.body.awards.filter(x=>!x.badgeId).map(x=>x.id).sort(),['first','speed']);
  assert(a.body.awards.every(x=>x.sellerName==='Morgan'&&x.storeId===store&&x.storeName&&Number.isFinite(Date.parse(x.obtainedAt))));
  assert(!JSON.stringify(a.body).includes('workdays'));assert(!JSON.stringify(a.body).includes('goals'));
- const other=await call('two',{sellerId:1,storeId:'other',awards:a.body.awards});assert.equal(other.status,200);assert.equal(other.body.total,0);assert.equal(other.body.awards.length,1);assert.equal(other.body.awards[0].badgeId,'weekly-piece');
+ const other=await call('two',{sellerId:1,storeId:'other',awards:a.body.awards});assert.equal(other.status,200);assert.equal(other.body.total,0);assert.equal(other.body.awards.length,0,'plus de badge hebdomadaire automatique sans présence');
  const legacy=await call('one',{catalogVersion:1});assert.deepEqual(legacy.body.awards.map(x=>x.id).sort(),['first','speed'],'ancienne PWA : aucun médaillon inconnu ni popup bloquée');
  const again=await call('one');assert.deepEqual(again.body.awards,a.body.awards);
  await call('one',{presence:true,date:'1900-01-01',attendance:{'1900-01-01':1}});
  const presence=await db.get('pulseBadges/badge-owner-1');assert(presence.data.attendance[day]);assert.equal(presence.data.attendance['1900-01-01'],undefined,'présence datée par le serveur, jamais par le client');
  const cancelled=await db.get(`pulseStores/${store}/sales/badge-new-sale-2`);await db.commit([db.write(cancelled.name,{...cancelled.data,deletedAt:new Date().toISOString()})]);
- const after=await call('one');assert.equal(after.body.total,1);assert.equal(after.body.awards.length,3,'souvenirs validés conservés, cumul corrigé');
+ const after=await call('one');assert.equal(after.body.total,1);assert.equal(after.body.awards.length,2,'souvenirs validés conservés, cumul corrigé');
 });
 
 test('Podiums privés : remise récupérée par le bon vendeur et masquée aux anciennes PWA',async()=>{
@@ -2853,4 +2853,19 @@ test('Podiums privés : remise récupérée par le bon vendeur et masquée aux a
  assert(!(await call('one',2)).awards.some(a=>a.badgeId?.startsWith('podium-')));
  const own=await call('one');assert.equal(own.awards.filter(a=>a.id===award.id).length,1);assert(own.awards.find(a=>a.id===award.id).tied);
  assert(!(await call('two')).awards.some(a=>a.id===award.id));assert.equal((await call('one')).awards.filter(a=>a.id===award.id).length,1);await Promise.all(waits);
+});
+
+test('Présence GPS privée : identité serveur, planning admin, absence de coordonnées stockées et aucune présence inventée',async()=>{
+ const db=new MemoryDb(),store=LEGACY_STORE_ID,claims={sub:'geo-owner',role:'seller',storeId:store,sellerId:1,sellerKey:'s1',accessVersion:'geo-v1'};
+ const worker=createWorker({createDb:()=>db,verifyIdToken:async(_env,t)=>t==='geo'?claims:null}),env={FIREBASE_PROJECT_ID:'demo-fnac'},ctx={waitUntil(){}};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ const catalog=await db.get('pulse/catalog');const site=catalog.data.stores.find(s=>s.id===store);site.lat=44.84;site.lon=-.58;
+ const uid=`seller-${(await digestBase64(`${store}:1`)).slice(0,28)}`;
+ await db.commit([db.write('pulse/catalog',catalog.data),db.write('pulseAccess/geo-owner',{active:true,storeId:store,sellerId:1,version:'geo-v1'}),db.write(`pulseGoals/${uid}`,{workdays:[0,1,2,3,4,5,6],goals:{}})]);
+ const call=async body=>{const response=await worker.fetch(new Request('https://worker.test/api/badges/check',{method:'POST',headers:{authorization:'Bearer geo','content-type':'application/json'},body:JSON.stringify({catalogVersion:4,presence:true,...body})}),env,ctx);assert.equal(response.status,200);return response.json();};
+ const empty=await call({geoPresenceDays:{'1900-01-01':1}});assert.equal(empty.presenceInfo.status,'needed');assert.equal(empty.awards.length,0);
+ const far=await call({location:{lat:45,lon:0,accuracy:5,timestamp:Date.now()}});assert.equal(far.presenceInfo.status,'outside');
+ const good=await call({location:{lat:44.84,lon:-.58,accuracy:5,timestamp:Date.now()},sellerId:2,storeId:'fake'});assert.equal(good.presenceInfo.status,'validated');
+ const saved=(await db.get('pulseBadges/geo-owner')).data;assert.deepEqual(Object.keys(saved.geoPresenceDays),[good.presenceInfo.date]);assert(!JSON.stringify(saved).includes('44.84'));assert(!JSON.stringify(saved).includes('accuracy'));assert.equal(saved.geoPresenceDays['1900-01-01'],undefined);
+ const again=await call({});assert.equal(again.presenceInfo.status,'validated');assert.deepEqual((await db.get('pulseBadges/geo-owner')).data.geoPresenceDays,saved.geoPresenceDays);
 });
