@@ -94,7 +94,7 @@ export function AdminAccounts({onLogout,onBusy}) {
         {needsPassword&&<label className="admin-invite-password">Votre mot de passe administrateur<input className="text-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" disabled={busy} required/></label>}
         <div className="admin-invite-confirm-actions"><button className="outline-button" type="button" disabled={busy} onClick={()=>{setDraft(null);setPassword('');setNeedsPassword(false);setFeedback(null);}}>Retour</button><button className="primary-button" type="submit" disabled={busy}><Send size={16}/> {busy?'Envoi…':'Envoyer l’invitation'}</button></div>
       </form>}
-      <p className="admin-account-help">Firebase envoie un e-mail standard de connexion ; sa réception n’est pas garantie. Si la personne a déjà un compte, elle peut utiliser son mot de passe habituel. Sur l’offre gratuite, la limite est de cinq e-mails de connexion par jour.</p>
+      <p className="admin-account-help">La limite est fixée à cinq e-mails d’inscription par jour.</p>
     </section>
     {(invitations.length>0||next||listError)&&<section className="admin-account-section admin-pending-invitations" aria-labelledby="admin-pending-title">
       <div className="admin-requests-heading"><div><h3 id="admin-pending-title">Invitations en cours</h3><p>L’invitation expire après sept jours.</p></div><button type="button" className="admin-requests-refresh" aria-label="Actualiser les invitations" disabled={busy} onClick={()=>loadInvitations()}><RefreshCw size={15}/></button></div>
