@@ -62,8 +62,14 @@ export function wrapMedalText(ctx,text,width){
 function fit(ctx,text,width,size,weight=600){
  do{ctx.font=`${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;if(ctx.measureText(text).width<=width)break;size-=1;}while(size>8);
 }
+function paintAnnualDiamond(ctx,cx,cy,size){
+ ctx.save();ctx.translate(cx-size/2,cy-size/2);ctx.scale(size/24,size/24);ctx.lineWidth=.85;ctx.lineCap='round';ctx.lineJoin='round';
+ for(const path of EMBLEM_PATHS.gem)ctx.stroke(new Path2D(path));
+ ctx.restore();
+}
 export function paintEmblem(ctx,badge,cx,cy,size){
  const artwork=badge.artwork||presenceArtwork(badge,{});
+ if(artwork?.kind==='year'){paintAnnualDiamond(ctx,cx,cy-size*.10,size*.80);ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`650 ${size*.14}px sans-serif`;ctx.fillText(artwork.year,cx,cy+size*.45);ctx.restore();return;}
  if(artwork){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';const font=artwork.kind==='month'?size*.22:artwork.kind==='year'?size*.47:size*.64;ctx.font=`800 ${font}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;ctx.fillText(artwork.main,cx,cy-size*.06);ctx.font=`650 ${size*.15}px sans-serif`;ctx.fillText(artwork.year,cx,cy+size*.32);ctx.restore();return;}
  ctx.save();ctx.translate(cx-size/2,cy-size/2);ctx.scale(size/24,size/24);ctx.lineWidth=.9;ctx.lineCap='round';ctx.lineJoin='round';
  if(EMBLEM_PATHS[badge.icon])for(const d of EMBLEM_PATHS[badge.icon])ctx.stroke(new Path2D(d));
@@ -85,8 +91,9 @@ export function engravingCanvas(badge,award,back=false,size=1024){
   let monthSize=112;c.font=`800 ${monthSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
   while(Math.max(...MONTH_NAMES.map(m=>c.measureText(m).width))>720&&monthSize>60){monthSize-=1;c.font=`800 ${monthSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;}
   const mainSize=artwork.kind==='month'?monthSize:artwork.kind==='year'?204:270;
-  c.font=`800 ${mainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;c.fillText(artwork.main,512,395);
-  label(artwork.year,517,720,artwork.kind==='year'?33:66,650);
+  if(artwork.kind==='year')paintAnnualDiamond(c,512,365,275);
+  else{c.font=`800 ${mainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;c.fillText(artwork.main,512,395);}
+  label(artwork.year,517,720,artwork.kind==='year'?54:66,650);
   block(badge.name,645,690,65,2);
   label(artwork.kind==='week'?'PRÉSENCE · SEMAINE COMPLÈTE':artwork.kind==='month'?'PRÉSENCE · MOIS COMPLET':'PRÉSENCE · ANNÉE COMPLÈTE',777,690,35,650);
  }else if(!back){

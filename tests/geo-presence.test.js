@@ -43,3 +43,9 @@ test('Fuseaux, ISO 53, emblèmes datés et anciennes éditions inchangées',()=>
  const old=badgeForAward({id:'weekly-piece:2026-01-01',badgeId:'weekly-piece',variant:2});assert.equal(old.metal,'emerald');assert.equal(old.artwork,undefined);
  const fresh=badgeForAward({id:'weekly-piece:2026-12-28',badgeId:'weekly-piece',geoPresence:true,periodStart:'2026-12-28'});assert.equal(fresh.metal,'platinum');assert.equal(fresh.artwork.main,'53');
 });
+
+test('Médaille annuelle : diamant central et année discrète, cerclage exceptionnel conservé',()=>{
+ const artwork=presenceArtwork({id:'attendance-year'},{periodStart:'2028-01-01'});
+ assert.deepEqual(artwork,{kind:'year',main:'DIAMANT',year:'2028',metal:'heirloom'});
+ assert.equal(presenceArtwork({id:'attendance-year'},{}).year,'ANNÉE');
+});

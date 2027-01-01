@@ -12,6 +12,7 @@ import {animateGoalSpring,reducedCelebrationMotion} from './goal-celebration.js'
 const ICONS={bolt:Zap,pillar:Landmark,chip:Cpu,hat:PartyPopper,menu:Utensils,target:Target,double:Trophy,triple:Trophy,gauge:Flame,swiss:Wrench,turtle:Turtle,clap:Clapperboard};
 export function MedalEmblem({badge,size=64}){
  const artwork=badge.artwork||presenceArtwork(badge,{});
+ if(artwork?.kind==='year')return <span className="medal-calendar-logo calendar-year"><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS.gem.map((d,i)=><path key={i} d={d}/>)}</svg><small>{artwork.year}</small></span>;
  if(artwork)return <span className={`medal-calendar-logo calendar-${artwork.kind}`}><strong>{artwork.main}</strong><small>{artwork.year}</small></span>;
  const Icon=ICONS[badge.icon];
  if(EMBLEM_PATHS[badge.icon]&&!Icon)return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS[badge.icon].map((d,i)=><path key={i} d={d}/>)}</svg>;

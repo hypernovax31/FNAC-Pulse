@@ -49,6 +49,6 @@ export function presenceArtwork(badge,award){
  const model=badge.modelId||badge.id.split(':')[0],key=award.periodStart||'',year=key.slice(0,4)||'';
  if(model==='weekly-piece'){const label=key?weekLabel(key):'',match=label.match(/Semaine (\d+) · (\d+)/);return {kind:'week',main:match?.[1]||'—',year:match?.[2]||year,metal:'platinum'};}
  if(model==='attendance-month')return {kind:'month',main:MONTH_NAMES[Number(key.slice(5,7))-1]||'MOIS',year,metal:'gold'};
- if(model==='attendance-year')return {kind:'year',main:year||'ANNÉE',year:'UNE ANNÉE AU RENDEZ-VOUS',metal:'heirloom'};
+ if(model==='attendance-year')return {kind:'year',main:'DIAMANT',year:year||'ANNÉE',metal:'heirloom'};
  return null;
 }
