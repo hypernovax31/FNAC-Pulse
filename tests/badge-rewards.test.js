@@ -22,7 +22,7 @@ test('Ni contrôle répété ni vente passée ne débloquent une médaille diff�
  const repeat=allocateBadgeRewards({...result,awards:{}},{},[sale('one',10)],options);assert.equal(Object.keys(repeat.awarded).length,0);
 });
 test('Descriptions validées, titre, vocabulaire et métronome archivé',()=>{
- const b=id=>BADGES.find(b=>b.id===id);assert.match(b('speed').rule,/FnacShop/);assert.equal(b('smoke').name,'Le compteur surchauffe');assert.equal(b('metronome').retired,true);
+ const b=id=>BADGES.find(b=>b.id===id);assert.equal(b('speed').rule,'Confirme deux ventes de services en moins de 10 secondes.');assert.equal(b('smoke').name,'Le compteur surchauffe');assert.equal(b('metronome').retired,true);
  assert(BADGES.every(b=>!/pi[eè]ces?/i.test(b.name+' '+b.rule)));assert.match(b('weekly-piece').rule,/200 mètres/);
 });
 test('Intégration : file privée persistante, absence de gain sans nouvelle vente, historiques préservés',()=>{
@@ -31,4 +31,10 @@ test('Intégration : file privée persistante, absence de gain sans nouvelle ven
  let state=updateBadgeProgress({startedAt:start}, {...opts,sales:rows});const salesAwards=Object.values(state.awards).filter(a=>a.triggeredSaleId);assert.equal(salesAwards.length,1);assert(Object.keys(state.pendingRewards).length>0);
  const count=Object.keys(state.awards).length;state=updateBadgeProgress(state,{...opts,sales:rows});assert.equal(Object.keys(state.awards).length,count);
  state=updateBadgeProgress(state,{...opts,sales:[...rows,{...rows[0],...sale('two',20)}]});assert.equal(Object.values(state.awards).filter(a=>a.triggeredSaleId).length,2);
+});
+
+test('Descriptions simples : conditions seules, application plutôt que PWA, sans mention en magasin',()=>{
+ for(const badge of BADGES){assert.doesNotMatch(badge.rule,/\bPWA\b|en magasin|!|sertie|platine|collection|FnacShop/i);assert.equal(badge.condition,badge.rule);}
+ for(const id of ['weekly-piece','attendance-fortnight','attendance-month','attendance-quarter','attendance-year'])assert.match(BADGES.find(b=>b.id===id).rule,/l’application/);
+ for(const id of ['weekly-piece','attendance-month','attendance-year'])assert.match(BADGES.find(b=>b.id===id).rule,/200 mètres du magasin/);
 });
