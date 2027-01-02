@@ -2830,16 +2830,16 @@ test('Badges privés : validation serveur, gravure, simultanéité, période de 
  const call=async(token,body={})=>{const r=await worker.fetch(new Request('https://worker.test/api/badges/check',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({catalogVersion:2,...body})}),env,ctx);return {status:r.status,body:await r.json()};};
  assert.equal((await call('unknown')).status,401);
  const [a,b]=await Promise.all([call('one'),call('one')]);assert.equal(a.status,200);assert.equal(b.status,200);
- assert.equal(a.body.total,2);assert.deepEqual(a.body.awards.filter(x=>!x.badgeId).map(x=>x.id).sort(),['first','speed']);
+ assert.equal(a.body.total,2);assert.deepEqual(a.body.awards.filter(x=>!x.badgeId).map(x=>x.id).sort(),['first']);
  assert(a.body.awards.every(x=>x.sellerName==='Morgan'&&x.storeId===store&&x.storeName&&Number.isFinite(Date.parse(x.obtainedAt))));
  assert(!JSON.stringify(a.body).includes('workdays'));assert(!JSON.stringify(a.body).includes('goals'));
  const other=await call('two',{sellerId:1,storeId:'other',awards:a.body.awards});assert.equal(other.status,200);assert.equal(other.body.total,0);assert.equal(other.body.awards.length,0,'plus de badge hebdomadaire automatique sans présence');
- const legacy=await call('one',{catalogVersion:1});assert.deepEqual(legacy.body.awards.map(x=>x.id).sort(),['first','speed'],'ancienne PWA : aucun médaillon inconnu ni popup bloquée');
+ const legacy=await call('one',{catalogVersion:1});assert.deepEqual(legacy.body.awards.map(x=>x.id).sort(),['first'],'ancienne PWA : aucun médaillon inconnu ni popup bloquée');
  const again=await call('one');assert.deepEqual(again.body.awards,a.body.awards);
  await call('one',{presence:true,date:'1900-01-01',attendance:{'1900-01-01':1}});
  const presence=await db.get('pulseBadges/badge-owner-1');assert(presence.data.attendance[day]);assert.equal(presence.data.attendance['1900-01-01'],undefined,'présence datée par le serveur, jamais par le client');
  const cancelled=await db.get(`pulseStores/${store}/sales/badge-new-sale-2`);await db.commit([db.write(cancelled.name,{...cancelled.data,deletedAt:new Date().toISOString()})]);
- const after=await call('one');assert.equal(after.body.total,1);assert.equal(after.body.awards.length,2,'souvenirs validés conservés, cumul corrigé');
+ const after=await call('one');assert.equal(after.body.total,1);assert.equal(after.body.awards.length,1,'souvenirs validés conservés, cumul corrigé');
 });
 
 test('Podiums privés : remise récupérée par le bon vendeur et masquée aux anciennes PWA',async()=>{

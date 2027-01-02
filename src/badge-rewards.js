@@ -1,9 +1,10 @@
 // Une vente confirmée ne finance qu'une seule médaille. Les droits en attente
 // sont privés, persistants et ne sont jamais présentés comme déjà obtenus.
-const PRIORITY=['half-thousand','quarter-thousand','hundred','fifty','hour-champion','hour-sprinter','smoke','triple','double','overclock','swiss','menu','hat','steady','pillar','three-days','balanced','seven','ten-week','four-weeks','comeback','speed','bullseye','first','weekly-contract','weekly-ritual'];
+const PRIORITY=['half-thousand','quarter-thousand','hundred','fifty','hour-champion','hour-sprinter','smoke','triple','double','overclock','swiss','menu','hat','steady','pillar','three-days','seven','ten-week','comeback','speed','bullseye','first','weekly-contract','weekly-ritual'];
 export function allocateBadgeRewards(previous,candidates,sales,{now,policyAt,makeAward}){
  const pending={...(previous.pendingRewards||{})},receipts={...(previous.rewardReceipts||{})};
  for(const [id,candidate] of Object.entries(candidates))if(!previous.awards?.[id]&&!pending[id])pending[id]=candidate;
+ for(const id of Object.keys(pending))if(['balanced','four-weeks','metronome'].includes(id.split(':')[0]))delete pending[id];
  const awarded={};
  for(const sale of sales.filter(s=>Date.parse(s.createdAt)>=policyAt).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)||String(a.id).localeCompare(String(b.id)))){
   const key=String(sale.id),at=Date.parse(sale.createdAt);if(receipts[key])continue;

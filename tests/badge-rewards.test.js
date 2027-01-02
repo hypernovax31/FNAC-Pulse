@@ -22,8 +22,8 @@ test('Ni contrôle répété ni vente passée ne débloquent une médaille diff�
  const repeat=allocateBadgeRewards({...result,awards:{}},{},[sale('one',10)],options);assert.equal(Object.keys(repeat.awarded).length,0);
 });
 test('Descriptions validées, titre, vocabulaire et métronome archivé',()=>{
- const b=id=>BADGES.find(b=>b.id===id);assert.equal(b('speed').rule,'Confirme deux ventes de services en moins de 10 secondes.');assert.equal(b('smoke').name,'Le compteur surchauffe');assert.equal(b('metronome').retired,true);
- assert(BADGES.every(b=>!/pi[eè]ces?/i.test(b.name+' '+b.rule)));assert.match(b('weekly-piece').rule,/200 mètres/);
+ const b=id=>BADGES.find(b=>b.id===id);assert.equal(b('speed').rule,'Confirme deux ventes de services espacées de 2 à 10 minutes.');assert.equal(b('smoke').name,'Le compteur surchauffe');assert.equal(b('metronome').retired,true);
+ assert(BADGES.every(b=>!/pi[eè]ces?/i.test(b.name+' '+b.rule)));assert.match(b('weekly-piece').rule,/planning hebdomadaire/);
 });
 test('Intégration : file privée persistante, absence de gain sans nouvelle vente, historiques préservés',()=>{
  const opts={date:'2026-10-26',startedAt:start,expandedAt:start,rewardPolicyAt:start,now:start+600000,sellerId:1,storeId:'A',sellerName:'Florent',storeName:'Fnac',departmentId:'tech',serviceIds:[1],workdays:[1,2,3,4,5],goals:{s1:{day:1}},presence:true};
@@ -36,5 +36,5 @@ test('Intégration : file privée persistante, absence de gain sans nouvelle ven
 test('Descriptions simples : conditions seules, application plutôt que PWA, sans mention en magasin',()=>{
  for(const badge of BADGES){assert.doesNotMatch(badge.rule,/\bPWA\b|en magasin|!|sertie|platine|collection|FnacShop/i);assert.equal(badge.condition,badge.rule);}
  for(const id of ['weekly-piece','attendance-fortnight','attendance-month','attendance-quarter','attendance-year'])assert.match(BADGES.find(b=>b.id===id).rule,/l’application/);
- for(const id of ['weekly-piece','attendance-month','attendance-year'])assert.match(BADGES.find(b=>b.id===id).rule,/200 mètres du magasin/);
+ for(const id of ['weekly-piece','attendance-month','attendance-year'])assert.match(BADGES.find(b=>b.id===id).rule,/planning/);
 });

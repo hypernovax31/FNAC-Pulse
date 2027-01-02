@@ -32,7 +32,7 @@ test('Collection : 31 modèles, badges verrouillés et accès aux gravures des a
  let tree;
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,onClose(){},onRetry(){}}));});
-  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,34);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
+  const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));assert.equal(tiles.length,32);assert.equal(tiles.filter(t=>!t.props.disabled).length,1);
   await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Florent/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
@@ -46,7 +46,7 @@ test('Obtention : file successive, attendre les modales, déduplication et isola
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(Harness,{...props,canPresent:false}));});assert.equal(tree.toJSON(),null);assert.equal(stored.size,0);
   await act(async()=>tree.update(React.createElement(Harness,{...props,canPresent:true})));assert.match(text(tree.toJSON()),/Clap de départ/);assert.equal(stored.size,1);
-  await act(async()=>active.close());assert.match(text(tree.toJSON()),/Vitesse Lumière/);assert.equal(stored.size,2);
+  await act(async()=>active.close());assert.match(text(tree.toJSON()),/Le bon tempo/);assert.equal(stored.size,2);
   await act(async()=>active.close());assert.equal(tree.toJSON(),null);
   await act(async()=>listeners.get('visibilitychange')());assert.equal(tree.toJSON(),null);
   put('__badgeApi',async()=>({awards:[],total:0}));await act(async()=>tree.update(React.createElement(Harness,{...props,owner:'B:2'})));assert.equal(tree.toJSON(),null);assert.equal(active.awards.length,0);
@@ -73,7 +73,7 @@ test('Éditions : chaque semaine occupe sa propre carte et compte dans le rang',
  try{
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:editions,total:0,onClose(){},onRetry(){}}));});
   const tiles=tree.root.findAll(n=>String(n.props.className||'').split(' ').includes('badge-tile'));
-  assert.equal(tiles.length,39);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
+  assert.equal(tiles.length,37);assert.equal(tiles.filter(t=>!t.props.disabled).length,6);assert.match(text(tree.toJSON()),/6 médailles gagnées/);assert.match(text(tree.toJSON()),/Architecte du service/);
   await act(async()=>tiles.find(t=>!t.props.disabled).props.onClick());assert.match(text(tree.toJSON()),/Semaine 06 · 2026/);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
@@ -95,4 +95,13 @@ test('Collection épurée : ni panneau de présence ni paragraphe de récompense
   for(const phrase of ['Mes présences en magasin','Une ouverture personnelle','Vérifier ma présence','Désactiver','En activant, tu autorises','Une vente, une médaille','jours validés'])assert(!content.includes(phrase),phrase);
   assert(content.includes('Le podium du samedi'));assert(content.includes('La médaille de l’année'));assert(content.includes('La médaille de la semaine'));assert.equal(tree.root.findAllByProps({className:'badge-presence-panel'}).length,0);
  }finally{if(tree)await act(async()=>tree.unmount())}
+});
+
+test('Familles : badges proches réunis, modèles supprimés masqués sauf souvenirs gagnés',async()=>{
+ let tree;try{
+  await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[{...award,id:'balanced'}],total:1,onClose(){},onRetry(){}}));});
+  for(const title of ['Les grandes collections de ventes','Les défis de ventes','Les objectifs','La régularité des ventes','Les présences','Le podium du samedi','Médailles souvenirs'])assert.equal(tree.root.findAll(n=>n.type==='section'&&n.props['aria-label']===title).length,1,title);
+  const regular=tree.root.find(n=>n.type==='section'&&n.props['aria-label']==='La régularité des ventes');assert.match(text(regular.toJSON?.()||{children:regular.findAllByType('strong').map(n=>n.children.join(''))}),/Chaque jour compte/);
+  const souvenir=tree.root.find(n=>n.type==='section'&&n.props['aria-label']==='Médailles souvenirs');assert.equal(souvenir.findAll(n=>n.props['data-badge-id']==='balanced').length,1);assert.equal(tree.root.findAll(n=>n.props['data-badge-id']==='four-weeks').length,0);
+ }finally{if(tree)await act(async()=>tree.unmount());}
 });

@@ -16,22 +16,22 @@ test('Départ : pas de rétroactivité, annulation, autre vendeur, autre départ
  assert.equal(state.awards.first.sellerName,'Florent');assert.equal(state.awards.first.storeName,'Fnac Bordeaux Lac');
  assert.equal(state.awards.first.obtainedAt,rows[0].createdAt);assert.equal(state.awards.first.validatedAt,new Date(options.now).toISOString());
 });
-test('Rapidité : strictement moins de dix secondes',()=>{
- const run=n=>badgeDay([sale(1,1,10),sale(2,1,n)],options);
- assert(run(19).events.speed);assert(!run(20).events.speed);
+test('Rapidité : deux à dix minutes incluses, jamais deux saisies à la suite',()=>{
+ const run=n=>badgeDay([sale(1,1,0),{...sale(2),createdAt:new Date(Date.parse(day+'T10:00:00Z')+n*1000).toISOString()}],options);
+ for(const n of [0,10,119,601])assert(!run(n).events.speed);for(const n of [120,121,599,600])assert(run(n).events.speed);
 });
-test('Seuils objectif : exact, plus de 120%, 200%, cibles nulles',()=>{
+test('Seuils objectif : exact, plus de 150%, 200%, cibles nulles',()=>{
  const rows=Array.from({length:20},(_,i)=>sale(i,1,i));
  assert(badgeDay(rows.slice(0,10),options).events.bullseye);
- assert(!badgeDay(rows.slice(0,12),options).events.overclock);
- assert(badgeDay(rows.slice(0,13),options).events.overclock);
+ assert(!badgeDay(rows.slice(0,15),options).events.overclock);
+ assert(badgeDay(rows.slice(0,16),options).events.overclock);
  assert(!badgeDay(rows.slice(0,19),options).events.smoke);assert(badgeDay(rows,options).events.smoke);
  assert(!badgeDay(rows,{...options,goals:{s1:{day:0}}}).events.bullseye);
 });
 test('Diversité et objectifs multiples : un badge pour chaque condition',()=>{
  const rows=[1,2,3,4,5].map((s,i)=>sale(i,s,i));
  const state=updateBadgeProgress(null,{...options,goals:{s1:{day:1},s2:{day:1},s3:{day:1}},sales:rows});
- for(const id of ['first','speed','hat','menu','bullseye','double','triple','swiss'])assert(state.awards[id],id);
+ for(const id of ['first','hat','menu','bullseye','double','triple','swiss'])assert(state.awards[id],id);
 });
 test('Cumul 50 et 100 : progression persistante, pas de double comptage et correction de la journée',()=>{
  let state=updateBadgeProgress(null,{...options,sales:Array.from({length:50},(_,i)=>sale(i,1,i%60))});
@@ -53,10 +53,10 @@ test('Séries : respecter les jours du planning, interrompre les jours travaill�
 });
 
 test('Gravure : séries et diversité utilisent la vente déclenchante, pas la dernière vente',()=>{
- let state;const sales=[];for(const date of ['2026-10-26','2026-10-27','2026-10-28']){
+ let state;const sales=[];for(const date of ['2026-10-26','2026-10-27','2026-10-28','2026-10-29','2026-10-30']){
   sales.push(sale(date+'first',1,10,date),sale(date+'other',2,20,date),sale(date+'last',1,50,date));
   state=updateBadgeProgress(state,{...options,date,goals:{s1:{day:1}},serviceIds:[1,2],sales,now:Date.parse(date+'T12:00:00Z')});
  }
- assert.equal(state.awards.steady.obtainedAt,'2026-10-28T10:00:10.000Z');
+ assert.equal(state.awards.steady.obtainedAt,'2026-10-30T10:00:10.000Z');
  assert.equal(state.awards.swiss.obtainedAt,'2026-10-26T10:00:20.000Z');
 });
