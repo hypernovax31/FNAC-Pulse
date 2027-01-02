@@ -23,8 +23,8 @@ function textBlock(c,text,center,size,width,maxLines,color,weight=500){
  let lines;do{c.font=`${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;lines=shieldTextLines(c,text,width);if(lines.length<=maxLines||size<=40)break;size-=2;}while(size>0);
  lines.forEach((line,i)=>centered(c,line,center+(i-(lines.length-1)/2)*(size+10),size,width,color,weight));
 }
-export function paintBadgeShield(badge,award){
- const canvas=document.createElement('canvas');canvas.width=BADGE_SHARE_SIZE.width;canvas.height=BADGE_SHARE_SIZE.height;const c=canvas.getContext('2d');if(!c)throw Error('La création de l’image est indisponible.');
+export function paintBadgeShield(badge,award,{scale=1,useWebgl=true}={}){
+ const canvas=document.createElement('canvas');canvas.width=Math.round(BADGE_SHARE_SIZE.width*scale);canvas.height=Math.round(BADGE_SHARE_SIZE.height*scale);const c=canvas.getContext('2d');if(!c){canvas.width=canvas.height=0;throw Object.assign(Error('Dessin indisponible.'),{code:'canvas-unavailable'});}c.scale(scale,scale);
  const palette=METAL_COLORS[badge.metal];
  c.fillStyle='#121a17';c.fillRect(0,0,1200,1600);
  // Bouclier rectangulaire plein cadre, cerclage métallique et rivets symétriques.
@@ -39,9 +39,19 @@ export function paintBadgeShield(badge,award){
  centered(c,badge.edition?`FNAC PULSE · ${badge.edition}`:'FNAC PULSE',120,34,960,'#d6c6a5',600);
  textBlock(c,badge.name,230,72,960,2,'#fff7e8',650);
  // Le médaillon reste circulaire ; l'ensemble du cartouche, lui, est rectangulaire.
- const medal=document.createElement('canvas');let renderer=null;
- try{renderer=createMedalRenderer(medal,badge,award,{size:1100});if(renderer){renderer.draw(0,0);c.save();c.shadowColor='#000b';c.shadowBlur=26;c.shadowOffsetY=12;c.drawImage(medal,300,265,600,600);c.restore();}}finally{renderer?.dispose(true);}
- if(!renderer){circle(c,600,565,236,metalGradient(c,600,565,237,palette),palette.light,4);circle(c,600,565,217,null,palette.dark,2);c.strokeStyle=c.fillStyle=palette.dark;paintEmblem(c,badge,600,535,155);centered(c,badge.name,688,29,360,palette.dark,600);}
+ let rendered=false;
+ if(useWebgl){
+  const medal=document.createElement('canvas');let renderer=null;
+  // Le partage doit rester possible si Safari refuse un second contexte 3D,
+  // l'export WebGL ou sa libération. La médaille affichée reste indépendante.
+  try{
+   renderer=createMedalRenderer(medal,badge,award,{size:800});
+   if(renderer){renderer.draw(0,0);c.save();try{c.shadowColor='#000b';c.shadowBlur=26;c.shadowOffsetY=12;c.drawImage(medal,300,265,600,600);rendered=true;}finally{c.restore();}}
+  }catch{rendered=false;}
+  finally{try{renderer?.dispose(true);}catch{}medal.width=medal.height=0;}
+ }
+ if(!rendered){circle(c,600,565,236,metalGradient(c,600,565,237,palette),palette.light,4);circle(c,600,565,217,null,palette.dark,2);c.strokeStyle=c.fillStyle=palette.dark;paintEmblem(c,badge,600,535,155);centered(c,badge.name,688,29,360,palette.dark,600);}
+
  // Motif de l'obtention indépendant du badge : 48 px, lisible même sur téléphone.
  rounded(c,105,830,990,244,20,'#ffffff08','#c6ae724d',2);
  centered(c,'OBJECTIF ACCOMPLI',875,28,910,'#ceb98d',600);
@@ -54,9 +64,26 @@ export function paintBadgeShield(badge,award){
  centered(c,'RÉALISATION VALIDÉE',1492,28,960,'#bfae89',500);
  return canvas;
 }
+export function badgeShareErrorMessage(error){
+ if(error?.code==='canvas-unavailable')return 'La mémoire disponible ne permet pas de dessiner l’image. Ferme les autres onglets, puis réessaie.';
+ if(error?.code==='png-unavailable')return 'L’image n’a pas pu être enregistrée en PNG. Ferme puis rouvre l’application et réessaie.';
+ return 'Le visuel n’a pas pu être créé sur cet appareil. Ferme puis rouvre l’application et réessaie.';
+}
 export async function badgeShareFile(badge,award){
- const canvas=paintBadgeShield(badge,award),blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('L’image n’a pas pu être créée.')),'image/png'));
- return new File([blob],`fnac-pulse-${badge.id.replace(/[^a-z0-9-]/gi,'-')}.png`,{type:'image/png'});
+ let failure;
+ // Un deuxième essai moins gourmand et sans WebGL pour les appareils limités.
+ for(const options of [{scale:1,useWebgl:true},{scale:.75,useWebgl:false}]){
+  let canvas;
+  try{
+   canvas=paintBadgeShield(badge,award,options);
+   const blob=await new Promise((resolve,reject)=>{
+    try{canvas.toBlob(b=>b&&b.size?resolve(b):reject(Object.assign(Error('Export PNG indisponible.'),{code:'png-unavailable'})),'image/png');}catch{reject(Object.assign(Error('Export PNG indisponible.'),{code:'png-unavailable'}));}
+   });
+   return new File([blob],`fnac-pulse-${badge.id.replace(/[^a-z0-9-]/gi,'-')}.png`,{type:'image/png'});
+  }catch(error){failure=error;}
+  finally{if(canvas)canvas.width=canvas.height=0;}
+ }
+ throw failure;
 }
 export async function shareBadgeFile(file,badge,{nav=globalThis.navigator,doc=globalThis.document,url=globalThis.URL}={}){
  const payload={files:[file],title:`${badge.name} · Fnac Pulse`};

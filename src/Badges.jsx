@@ -6,6 +6,7 @@ import {presenceConsent,savePresenceConsent,requestPresencePosition} from './pre
 import {presenceArtwork} from './geo-presence.js';
 import {BADGES,CUMUL_BADGE_IDS,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
 import {medalDate,EMBLEM_PATHS,presenceSymbol,presenceSymbolLabel} from './medal-art.js';
+import {badgeShareFile,shareBadgeFile,badgeShareErrorMessage} from './badge-share.js';
 import {createMedalRenderer} from './medal-renderer.js';
 import {createMedalMotion} from './medal-motion.js';
 import {animateGoalSpring,reducedCelebrationMotion} from './goal-celebration.js';
@@ -51,7 +52,7 @@ export function Medal({badge,award}){
 function BadgeShareButton({badge,award}){
  const [ready,setReady]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{let cancelled=false;setReady(null);setError('');setMessage('');if(typeof globalThis.document?.createElement!=='function')return;
-  import('./badge-share.js').then(async mod=>({file:await mod.badgeShareFile(badge,award),share:mod.shareBadgeFile})).then(value=>{if(!cancelled)setReady(value)}).catch(()=>{if(!cancelled)setError('Impossible de préparer le visuel. Réessayez.');});
+  badgeShareFile(badge,award).then(file=>{if(!cancelled)setReady({file,share:shareBadgeFile})}).catch(error=>{if(!cancelled)setError(badgeShareErrorMessage(error));});
   return ()=>{cancelled=true};
  },[badge.id,award.obtainedAt,award.sellerName,award.storeName,retry]);
  const share=async()=>{if(error){setRetry(n=>n+1);return;}if(!ready||busy)return;setBusy(true);setMessage('');
