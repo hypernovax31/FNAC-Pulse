@@ -1,6 +1,6 @@
-import {engravingCanvas,METAL_COLORS} from './medal-art.js';
-const VERTEX=`attribute vec2 position;varying vec2 uv;void main(){uv=position;gl_Position=vec4(position,0.,1.);}`;
-const FRAGMENT=`precision highp float;
+import { engravingCanvas, METAL_COLORS } from './medal-art.js';
+const VERTEX = `attribute vec2 position;varying vec2 uv;void main(){uv=position;gl_Position=vec4(position,0.,1.);}`;
+const FRAGMENT = `precision highp float;
 varying vec2 uv;uniform float angle;uniform float tilt;uniform float aspect;uniform vec3 metal;uniform float jewelled;uniform sampler2D frontArt;uniform sampler2D backArt;
 mat3 orient(){float c=cos(angle),s=sin(angle),t=cos(tilt),u=sin(tilt);return mat3(c,0.,-s,s*u,t,c*u,s*t,-u,c*t);}
 float gemShape(vec3 p){float sector=6.2831853/36.;float a=atan(p.y,p.x);float center=floor(a/sector+.5)*sector;vec2 axis=vec2(cos(center),sin(center));vec2 q=vec2(dot(p.xy,axis)-.985,dot(p.xy,vec2(-axis.y,axis.x)));return (abs(q.x)+abs(q.y)+abs(p.z)-.072)*.57735;}
@@ -46,21 +46,95 @@ void main(){
  color=color/(color+vec3(.72));color=pow(color,vec3(.82));
  float alpha=jewelled>.5?1.:1.-smoothstep(.999,1.004,radial);gl_FragColor=vec4(color,alpha);
 }`;
-function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);throw Error('Rendu 3D indisponible.');}return s;}
-export function createMedalRenderer(canvas,badge,award,{size=640}={}){
- let gl;try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'});}catch{return null;}if(!gl)return null;
- let program,vertex,fragment,buffer;const textures=[];
- const dispose=(releaseContext=false)=>{textures.forEach(t=>gl.deleteTexture(t));if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);if(releaseContext)gl.getExtension('WEBGL_lose_context')?.loseContext();};
- try{
-  canvas.width=canvas.height=size;vertex=shader(gl,gl.VERTEX_SHADER,VERTEX);fragment=shader(gl,gl.FRAGMENT_SHADER,FRAGMENT);program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Rendu 3D indisponible.');gl.useProgram(program);
-  buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const position=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-  for(let side=0;side<2;side++){
-   const texture=gl.createTexture();textures.push(texture);gl.activeTexture(gl.TEXTURE0+side);gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const art=engravingCanvas(badge,award,!!side);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);}finally{art.width=art.height=0;}gl.uniform1i(gl.getUniformLocation(program,side?'backArt':'frontArt'),side);
+function shader(gl, type, source) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, source);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    gl.deleteShader(s);
+    throw Error('Rendu 3D indisponible.');
   }
-  gl.uniform1f(gl.getUniformLocation(program,'jewelled'),badge.metal==='heirloom'?1:0);
-  gl.uniform3fv(gl.getUniformLocation(program,'metal'),METAL_COLORS[badge.metal].base);gl.uniform1f(gl.getUniformLocation(program,'aspect'),1);
-  const angle=gl.getUniformLocation(program,'angle'),tilt=gl.getUniformLocation(program,'tilt');
-  const draw=(y=0,x=0)=>{gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(angle,y*Math.PI/180);gl.uniform1f(tilt,x*Math.PI/180);gl.drawArrays(gl.TRIANGLES,0,6);};
-  draw();return {draw,dispose};
- }catch{dispose();return null;}
+  return s;
+}
+export function createMedalRenderer(canvas, badge, award, { size = 640 } = {}) {
+  let gl;
+  try {
+    gl = canvas.getContext('webgl', {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'low-power',
+    });
+  } catch {
+    return null;
+  }
+  if (!gl) return null;
+  let program, vertex, fragment, buffer;
+  const textures = [];
+  const dispose = (releaseContext = false) => {
+    textures.forEach((t) => gl.deleteTexture(t));
+    if (buffer) gl.deleteBuffer(buffer);
+    if (program) gl.deleteProgram(program);
+    if (vertex) gl.deleteShader(vertex);
+    if (fragment) gl.deleteShader(fragment);
+    if (releaseContext) gl.getExtension('WEBGL_lose_context')?.loseContext();
+  };
+  try {
+    canvas.width = canvas.height = size;
+    vertex = shader(gl, gl.VERTEX_SHADER, VERTEX);
+    fragment = shader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+    program = gl.createProgram();
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Rendu 3D indisponible.');
+    gl.useProgram(program);
+    buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW,
+    );
+    const position = gl.getAttribLocation(program, 'position');
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    for (let side = 0; side < 2; side++) {
+      const texture = gl.createTexture();
+      textures.push(texture);
+      gl.activeTexture(gl.TEXTURE0 + side);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const art = engravingCanvas(badge, award, !!side);
+      try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+      } finally {
+        art.width = art.height = 0;
+      }
+      gl.uniform1i(gl.getUniformLocation(program, side ? 'backArt' : 'frontArt'), side);
+    }
+    gl.uniform1f(gl.getUniformLocation(program, 'jewelled'), badge.metal === 'heirloom' ? 1 : 0);
+    gl.uniform3fv(gl.getUniformLocation(program, 'metal'), METAL_COLORS[badge.metal].base);
+    gl.uniform1f(gl.getUniformLocation(program, 'aspect'), 1);
+    const angle = gl.getUniformLocation(program, 'angle'),
+      tilt = gl.getUniformLocation(program, 'tilt');
+    const draw = (y = 0, x = 0) => {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(angle, (y * Math.PI) / 180);
+      gl.uniform1f(tilt, (x * Math.PI) / 180);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
+    draw();
+    return { draw, dispose };
+  } catch {
+    dispose();
+    return null;
+  }
 }

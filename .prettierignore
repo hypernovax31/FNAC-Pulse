@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.wrangler/
+data/
+artwork/
+qa/
+tests/fixtures/
+server/*.json
+package-lock.json
+*.log
+index.html
+public/*.webmanifest

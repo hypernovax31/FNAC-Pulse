@@ -298,10 +298,10 @@ L'adresse publique `https://ADRESSE-DU-WORKER/api/health` doit répondre `{"ok":
 
 Sur le dépôt GitHub **Settings → Pages**, choisir **GitHub Actions** comme source de publication. Puis, dans **Settings → Secrets and variables → Actions → Variables**, créer les deux variables de dépôt suivantes :
 
-| Nom | Valeur publique |
-| --- | --- |
-| `PULSE_WORKER_URL` | Adresse HTTPS du Worker `https://…workers.dev`, sans `/api` |
-| `FIREBASE_VAPID_PUBLIC_KEY` | Clé Web Push **publique** copiée dans Firebase |
+| Nom                         | Valeur publique                                             |
+| --------------------------- | ----------------------------------------------------------- |
+| `PULSE_WORKER_URL`          | Adresse HTTPS du Worker `https://…workers.dev`, sans `/api` |
+| `FIREBASE_VAPID_PUBLIC_KEY` | Clé Web Push **publique** copiée dans Firebase              |
 
 Dans l'onglet **Actions**, choisir **Déployer Fnac Pulse sur GitHub Pages**, puis **Run workflow** sur `main`. Le workflow est volontairement **manuel** : il ne publie pas automatiquement après un push. Il vérifie les variables, exécute les tests, compile pour `/FNAC-Pulse/` et déploie l'artefact Pages.
 

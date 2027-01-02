@@ -2,6 +2,11 @@
 
 **Chaque service compte.** Une PWA adaptée au mobile et à la tablette pour déclarer les services vendus, suivre les résultats d'une équipe et recevoir des notifications.
 
+## Reprise et maintenance
+
+- [Dossier technique pour le service informatique](docs/REMISE_DSI.md)
+- [Conventions et vérifications avant contribution](CONTRIBUTING.md)
+
 ## Version GitHub Pages + Firebase + Cloudflare
 
 La version cloud est préparée pour fonctionner **sans serveur Node.js permanent et sans Firebase Blaze** :
