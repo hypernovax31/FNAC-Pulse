@@ -1,6 +1,9 @@
 import {presenceArtwork,MONTH_NAMES} from './geo-presence.js';
 // Dessins vectoriels locaux : aucune police, image ou donnée personnelle distante.
 export const EMBLEM_PATHS={
+ 'calendar-check':['M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z','M7 2v5m10-5v5M3 9h18','M7 14l3 3 7-6'],
+ 'calendar-fifteen':['M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z','M7 2v5m10-5v5M3 9h18','M6 13l2-1v6m-2 0h4','M17 12h-4v3h3a1.5 1.5 0 0 1 0 3h-3'],
+ 'three-branch-tree':['M12 21V5','M12 15L5 10m7 5 7-5','M9 22h6','M12 6C7 4 9 1 12 2c3-1 5 2 0 4z','M5 11C1 11 1 6 5 6c4 0 4 5 0 5z','M19 11c-4 0-4-5 0-5 4 0 4 5 0 5z'],
  'podium-gold':['M6 3h12v7a6 6 0 0 1-12 0z','M6 5H2v3q0 4 5 4m11-7h4v3q0 4-5 4M12 16v4m-5 2h10','M11 6l2-1v7'],
  'podium-silver':['M6 2h12l-2 7H8z','M12 9a7 7 0 1 0 0 14 7 7 0 0 0 0-14','M9 14q3-5 6-1 0 2-6 6h6'],
  'podium-bronze':['M6 2h12l-2 7H8z','M12 9a7 7 0 1 0 0 14 7 7 0 0 0 0-14','M9 12h5l-3 4q5-1 4 2-1 3-6 1'],
@@ -62,15 +65,20 @@ export function wrapMedalText(ctx,text,width){
 function fit(ctx,text,width,size,weight=600){
  do{ctx.font=`${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;if(ctx.measureText(text).width<=width)break;size-=1;}while(size>8);
 }
-function paintAnnualDiamond(ctx,cx,cy,size){
+export const presenceSymbol=artwork=>artwork.kind==='week'?'calendar-check':artwork.kind==='month'?'sun':'gem';
+export const presenceSymbolLabel=artwork=>artwork.kind==='week'?`S${artwork.main} · ${artwork.year}`:artwork.kind==='month'?`${artwork.main} ${artwork.year}`.trim():artwork.year;
+function paintSymbol(ctx,icon,cx,cy,size){
  ctx.save();ctx.translate(cx-size/2,cy-size/2);ctx.scale(size/24,size/24);ctx.lineWidth=.85;ctx.lineCap='round';ctx.lineJoin='round';
- for(const path of EMBLEM_PATHS.gem)ctx.stroke(new Path2D(path));
+ for(const path of EMBLEM_PATHS[icon])ctx.stroke(new Path2D(path));
  ctx.restore();
 }
 export function paintEmblem(ctx,badge,cx,cy,size){
  const artwork=badge.artwork||presenceArtwork(badge,{});
- if(artwork?.kind==='year'){paintAnnualDiamond(ctx,cx,cy-size*.10,size*.80);ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`650 ${size*.14}px sans-serif`;ctx.fillText(artwork.year,cx,cy+size*.45);ctx.restore();return;}
- if(artwork){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';const font=artwork.kind==='month'?size*.22:artwork.kind==='year'?size*.47:size*.64;ctx.font=`800 ${font}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;ctx.fillText(artwork.main,cx,cy-size*.06);ctx.font=`650 ${size*.15}px sans-serif`;ctx.fillText(artwork.year,cx,cy+size*.32);ctx.restore();return;}
+ if(artwork){
+  paintSymbol(ctx,presenceSymbol(artwork),cx,cy-size*.10,size*.80);
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`650 ${size*(artwork.kind==='month'?.09:.14)}px sans-serif`;ctx.fillText(presenceSymbolLabel(artwork),cx,cy+size*.45);ctx.restore();return;
+ }
+
  ctx.save();ctx.translate(cx-size/2,cy-size/2);ctx.scale(size/24,size/24);ctx.lineWidth=.9;ctx.lineCap='round';ctx.lineJoin='round';
  if(EMBLEM_PATHS[badge.icon])for(const d of EMBLEM_PATHS[badge.icon])ctx.stroke(new Path2D(d));
  else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 16px sans-serif';ctx.fillText(badge.icon,12,13);}
@@ -87,13 +95,11 @@ export function engravingCanvas(badge,award,back=false,size=1024){
  const artwork=badge.artwork||presenceArtwork(badge,award);
  if(!back&&artwork){
   label('FNAC PULSE',205,620,46,700);
-  // Une seule taille pour les douze mois, calculée sur le plus large.
-  let monthSize=112;c.font=`800 ${monthSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-  while(Math.max(...MONTH_NAMES.map(m=>c.measureText(m).width))>720&&monthSize>60){monthSize-=1;c.font=`800 ${monthSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;}
-  const mainSize=artwork.kind==='month'?monthSize:artwork.kind==='year'?204:270;
-  if(artwork.kind==='year')paintAnnualDiamond(c,512,365,275);
-  else{c.font=`800 ${mainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;c.fillText(artwork.main,512,395);}
-  label(artwork.year,517,720,artwork.kind==='year'?54:66,650);
+  paintSymbol(c,presenceSymbol(artwork),512,365,275);
+  // La même taille pour tous les mois, y compris les plus longs.
+  let monthSize=54;c.font=`650 ${monthSize}px sans-serif`;
+  while(Math.max(...MONTH_NAMES.map(m=>c.measureText(`${m} 2026`).width))>720&&monthSize>30){monthSize--;c.font=`650 ${monthSize}px sans-serif`;}
+  label(presenceSymbolLabel(artwork),517,720,artwork.kind==='month'?monthSize:54,650);
   block(badge.name,645,690,65,2);
   label(artwork.kind==='week'?'PRÉSENCE · SEMAINE COMPLÈTE':artwork.kind==='month'?'PRÉSENCE · MOIS COMPLET':'PRÉSENCE · ANNÉE COMPLÈTE',777,690,35,650);
  }else if(!back){

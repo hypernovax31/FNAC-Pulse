@@ -5,15 +5,14 @@ import {api} from './api';
 import {presenceConsent,savePresenceConsent,requestPresencePosition} from './presence-client.js';
 import {presenceArtwork} from './geo-presence.js';
 import {BADGES,CUMUL_BADGE_IDS,badgeRank,badgeForAward,medalCount,nextBadgeRank,LEGACY_BADGE_IDS} from './badges.js';
-import {medalDate,EMBLEM_PATHS} from './medal-art.js';
+import {medalDate,EMBLEM_PATHS,presenceSymbol,presenceSymbolLabel} from './medal-art.js';
 import {createMedalRenderer} from './medal-renderer.js';
 import {createMedalMotion} from './medal-motion.js';
 import {animateGoalSpring,reducedCelebrationMotion} from './goal-celebration.js';
 const ICONS={bolt:Zap,pillar:Landmark,chip:Cpu,hat:PartyPopper,menu:Utensils,target:Target,double:Trophy,triple:Trophy,gauge:Flame,swiss:Wrench,turtle:Turtle,clap:Clapperboard};
 export function MedalEmblem({badge,size=64}){
  const artwork=badge.artwork||presenceArtwork(badge,{});
- if(artwork?.kind==='year')return <span className="medal-calendar-logo calendar-year"><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS.gem.map((d,i)=><path key={i} d={d}/>)}</svg><small>{artwork.year}</small></span>;
- if(artwork)return <span className={`medal-calendar-logo calendar-${artwork.kind}`}><strong>{artwork.main}</strong><small>{artwork.year}</small></span>;
+ if(artwork)return <span className={`medal-calendar-logo calendar-${artwork.kind}`}><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS[presenceSymbol(artwork)].map((d,i)=><path key={i} d={d}/>)}</svg><small>{presenceSymbolLabel(artwork)}</small></span>;
  const Icon=ICONS[badge.icon];
  if(EMBLEM_PATHS[badge.icon]&&!Icon)return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{EMBLEM_PATHS[badge.icon].map((d,i)=><path key={i} d={d}/>)}</svg>;
  return Icon?<Icon size={size} strokeWidth={1.5} aria-hidden="true"/>:<span className="medal-number" aria-hidden="true">{badge.icon}</span>;

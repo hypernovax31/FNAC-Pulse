@@ -19,7 +19,7 @@ export const BADGES=[
  {id:'steady',name:'La force tranquille',rule:'Atteins une cible quotidienne sur chacun de tes 5 jours travaillés consécutifs.',icon:'turtle',metal:'bronze'},
  {id:'fifty',name:'Demi-centurion',rule:'Cumule 50 ventes de services.',icon:'50',metal:'silver'},
  {id:'hundred',name:'Un centime de légende',rule:'Cumule 100 ventes de services.',icon:'100',metal:'gold'},
- {id:'weekly-piece',name:'La médaille de la semaine',rule:'Ouvre l’application chaque jour prévu au planning hebdomadaire de votre magasin.',short:'ÉDITION HEBDOMADAIRE',icon:'compass',metal:'platinum',repeat:'week'},
+ {id:'weekly-piece',name:'Le badge de la semaine',rule:'Ouvre l’application chaque jour prévu au planning hebdomadaire de votre magasin.',short:'ÉDITION HEBDOMADAIRE',icon:'calendar-check',metal:'platinum',repeat:'week'},
  {id:'weekly-ritual',name:'Chaque jour compte',rule:'Confirme au moins une vente de service chaque jour prévu au planning de la semaine.',short:'UNE VENTE CHAQUE JOUR PRÉVU',icon:'coffee',metal:'copper',repeat:'week'},
  {id:'weekly-contract',name:'Contrat rempli',rule:'Atteins la cible hebdomadaire d’un service.',short:'OBJECTIF HEBDOMADAIRE',icon:'check',metal:'emerald',repeat:'week'},
  {id:'seven',name:'Sept à la maison',rule:'Confirme 7 ventes de services dans la même journée.',short:'7 VENTES · 1 JOUR',icon:'seven',metal:'rose'},
@@ -31,9 +31,9 @@ export const BADGES=[
  {id:'four-weeks',name:'Pas un feu de paille',rule:'Confirme au moins une vente par semaine pendant 4 semaines consécutives.',short:'4 SEMAINES CONSÉCUTIVES',icon:'lantern',metal:'copper'},
  {id:'quarter-thousand',name:'Quart de millier',rule:'Cumule 250 ventes de services.',short:'250 VENTES CONFIRMÉES',icon:'250',metal:'titanium'},
  {id:'half-thousand',name:'Le demi-millénaire',rule:'Cumule 500 ventes de services.',short:'500 VENTES CONFIRMÉES',icon:'500',metal:'obsidian'},
- {id:'attendance-fortnight',name:'Quinze jours de présence',rule:'Ouvre l’application chaque jour travaillé sur 15 jours consécutifs du mois.',short:'PRÉSENCE · QUINZAINE',icon:'calendar-half',metal:'rose',repeat:'fortnight'},
- {id:'attendance-month',name:'Le médaillon du Mois',rule:'Ouvre l’application chaque jour prévu au planning mensuel de ton magasin.',short:'PRÉSENCE · MOIS COMPLET',icon:'moon',metal:'gold',repeat:'month'},
- {id:'attendance-quarter',name:'La médaille du Trimestre',rule:'Ouvre l’application chaque jour travaillé du trimestre.',short:'PRÉSENCE · TRIMESTRE',icon:'orbit',metal:'titanium',repeat:'quarter'},
+ {id:'attendance-fortnight',name:'La quinzaine de présence',rule:'Ouvre l’application chaque jour travaillé sur 15 jours consécutifs du mois.',short:'PRÉSENCE · QUINZAINE',icon:'calendar-fifteen',metal:'rose',repeat:'fortnight'},
+ {id:'attendance-month',name:'Le médaillon du Mois',rule:'Ouvre l’application chaque jour prévu au planning mensuel de ton magasin.',short:'PRÉSENCE · MOIS COMPLET',icon:'sun',metal:'gold',repeat:'month'},
+ {id:'attendance-quarter',name:'La médaille du Trimestre',rule:'Ouvre l’application chaque jour travaillé du trimestre.',short:'PRÉSENCE · TRIMESTRE',icon:'three-branch-tree',metal:'titanium',repeat:'quarter'},
  {id:'hour-sprinter',name:'Sprinteur de l’heure',rule:'Confirme 5 ventes de services en 60 minutes.',short:'5 VENTES · 60 MIN',icon:'stopwatch',metal:'cobalt'},
  {id:'hour-champion',name:'Champion de l’heure',rule:'Confirme 10 ventes de services en 60 minutes.',short:'10 VENTES · 60 MIN',icon:'crown-clock',metal:'obsidian'},
  {id:'podium-1',name:'L’or du podium',rule:'Termine 1er en services de ton département sur l’ensemble de la semaine.',short:'1ER · PODIUM HEBDOMADAIRE',icon:'podium-gold',metal:'gold',repeat:'podium'},
@@ -55,8 +55,8 @@ export function badgeForAward(award){
  const model=BADGES.find(b=>b.id===(award.badgeId||award.id.split(':')[0]));if(!model)return null;
  const historical=!award.geoPresence&&['weekly-piece','attendance-month'].includes(model.id);
  const artwork=historical?null:presenceArtwork({...model,modelId:model.id},award);
- const variant=Number(award.variant)||0,metals=['cobalt','rose','emerald','titanium','copper','obsidian','gold','silver'],icons=['compass','sparkle','gem','sun','leaf','orbit','star','mountain'];
- return {...model,id:award.id,modelId:model.id,edition:award.edition||'',historical,...(historical?{metal:model.id==='weekly-piece'?metals[variant%metals.length]:'emerald',...(model.id==='weekly-piece'?{icon:icons[variant%icons.length]}:{})}:{}),...(artwork?{artwork,metal:artwork.metal}:{}),...(!award.geoPresence&&['weekly-piece','attendance-month'].includes(model.id)?{rule:'Édition historique obtenue avant la nouvelle règle de présence géolocalisée. Ta médaille reste dans ta collection.'}:{}),...(model.repeat==='podium'?{short:`${award.rank===1?'1ER':`${award.rank}E`}${award.tied?' EX ÆQUO':''} · ${award.score} VENTES`,podium:true,tied:award.tied,departmentName:award.departmentName}:{})};
+ const variant=Number(award.variant)||0,metals=['cobalt','rose','emerald','titanium','copper','obsidian','gold','silver'];
+ return {...model,id:award.id,modelId:model.id,edition:award.edition||'',historical,...(historical?{metal:model.id==='weekly-piece'?metals[variant%metals.length]:'emerald'}:{}),...(artwork?{artwork,metal:artwork.metal}:{}),...(!award.geoPresence&&['weekly-piece','attendance-month'].includes(model.id)?{rule:'Édition historique obtenue avant la nouvelle règle de présence géolocalisée. Ta médaille reste dans ta collection.'}:{}),...(model.repeat==='podium'?{short:`${award.rank===1?'1ER':`${award.rank}E`}${award.tied?' EX ÆQUO':''} · ${award.score} VENTES`,podium:true,tied:award.tied,departmentName:award.departmentName}:{})};
 }
 export function consecutiveDays(days,date,workdays,predicate){
  const schedule=normalizeWorkdays(workdays);let streak=0;

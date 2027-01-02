@@ -93,7 +93,7 @@ test('Collection épurée : ni panneau de présence ni paragraphe de récompense
   await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:[award],total:1,presenceInfo:{status:'needed',isWorkday:true,storeReady:true,progress:[{kind:'week',count:0,target:5,eligible:false,label:'Semaine 53 · 2026'}]},geoEnabled:true,onClose(){},onRetry(){}}));});
   const content=text(tree.toJSON());
   for(const phrase of ['Mes présences en magasin','Une ouverture personnelle','Vérifier ma présence','Désactiver','En activant, tu autorises','Une vente, une médaille','jours validés'])assert(!content.includes(phrase),phrase);
-  assert(content.includes('Le podium du samedi'));assert(content.includes('La médaille de l’année'));assert(content.includes('La médaille de la semaine'));assert.equal(tree.root.findAllByProps({className:'badge-presence-panel'}).length,0);
+  assert(content.includes('Le podium du samedi'));assert(content.includes('La médaille de l’année'));assert(content.includes('Le badge de la semaine'));assert.equal(tree.root.findAllByProps({className:'badge-presence-panel'}).length,0);
  }finally{if(tree)await act(async()=>tree.unmount())}
 });
 
