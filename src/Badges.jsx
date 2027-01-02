@@ -59,7 +59,7 @@ function BadgeShareButton({badge,award}){
   try{const result=await ready.share(ready.file,badge);if(result==='downloaded')setMessage('Visuel enregistré : vous pouvez le partager depuis vos fichiers.');}catch{setMessage('Le partage n’a pas abouti. Réessayez.');}finally{setBusy(false);}
  };
  return <><button type="button" className="primary-button full-button badge-share-button" onClick={share} disabled={busy||(!ready&&!error)}><Share2 size={18}/>{error?'Réessayer le visuel':busy?'Partage…':'Partager ma réussite'}</button>
-  {error?<p className="badge-share-status" role="alert">{error}</p>:message?<p className="badge-share-status" role="status">{message}</p>:<p className="badge-share-privacy">Prénom, magasin, date et motif d’obtention inclus dans le visuel.</p>}
+  {error?<p className="badge-share-status" role="alert">{error}</p>:message?<p className="badge-share-status" role="status">{message}</p>:null}
  </>;
 }
 export function BadgeDialog({award,onClose,celebrate=false,onPresented}){

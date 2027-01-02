@@ -115,3 +115,7 @@ test('Éditions récurrentes : dates visibles, chaque édition compte et cadence
   const tempo=tree.root.findAll(n=>n.type==='button'&&String(n.props['data-badge-id']||'').startsWith('speed:'));assert.equal(tempo.length,2);for(const tile of tempo)assert.match(text({children:tile.children}),/Nouvelle édition chaque jour/);
  }finally{if(tree)await act(async()=>tree.unmount());}
 });
+
+test('Partage : le descriptif prénom, magasin, date et motif n’est plus affiché',async()=>{
+ let tree;try{await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeDialog,{award,onClose(){}}));});assert.doesNotMatch(text(tree.toJSON()),/Prénom, magasin, date et motif d’obtention inclus dans le visuel/);assert.equal(tree.root.findAllByProps({className:'badge-share-privacy'}).length,0);}finally{if(tree)await act(async()=>tree.unmount());}
+});
