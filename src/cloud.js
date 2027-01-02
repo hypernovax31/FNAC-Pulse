@@ -5,7 +5,7 @@ import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messa
 import { firebaseConfig } from './firebase-config';
 import { extractAdminEmailChangeCode, extractAdminPasswordResetCode, extractAdminVerificationCode } from './admin-email-link.js';
 import { createPinSalt, pinProof } from './pin';
-import { earliestDate, parisToday, summarize } from './cloud-stats';
+import { earliestDate, summarize } from './cloud-stats';
 import { comparePeople, orderServices, sellerStoreId, serviceRemovedForStore, servicesForStore } from './catalog';
 import { createSaleAnnouncer, createSaleSnapshotFilter, isFreshSale, isOtherSellerSale } from './live-sales';
 import { rememberPushOrigin, clearPushOrigin } from './push-origin.js';

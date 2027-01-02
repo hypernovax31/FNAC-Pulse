@@ -1,4 +1,4 @@
-import {shiftDate,weekStart,weekLabel,calendarPeriod,periodWorkdays,scheduledOn} from './badge-calendar.js';
+import {shiftDate,weekStart,weekLabel,calendarPeriod,periodWorkdays} from './badge-calendar.js';
 import {validWorkdays} from './goals.js';
 import {localParts,storeTimeZone} from './podium.js';
 export const PRESENCE_RADIUS=200;

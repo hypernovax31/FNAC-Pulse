@@ -7,7 +7,7 @@ import { CLOUD, ADMIN_SESSION, adminLogin, adminLogout, claimAdminAccess, reques
 import { AdminAccounts } from './AdminAccounts';
 import { AdminFirstPassword } from './AdminFirstPassword';
 import { sellersForStore, orderServices, serviceRemovedForStore } from './catalog';
-import { departmentsForStore, sellerDepartmentId } from './departments';
+import { departmentsForStore } from './departments';
 import { GoalForm } from './Goals';
 import { SellerCard } from './SellerCard';
 import { AutoNameEditor } from './AutoNameEditor';

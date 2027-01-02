@@ -78,7 +78,7 @@ export function BadgeDialog({award,onClose,celebrate=false,onPresented}){
   <BadgeShareButton badge={badge} award={award}/>
  </Modal>;
 }
-export function BadgeCollection({awards,total,loading,error,onRetry,onClose,presenceInfo,geoEnabled=false,geoMessage='',onEnablePresence,onDisablePresence,onCheckPresence}){
+export function BadgeCollection({awards,total,loading,error,onRetry,onClose}){
  const [selected,setSelected]=useState(null),earned=[...new Map(awards.map(a=>[a.id,a])).values()],count=medalCount(awards),nextRank=nextBadgeRank(count),collection=useRef(null),scrollPosition=useRef(0),lastTile=useRef(null);
  useLayoutEffect(()=>{
   if(selected||!collection.current)return;

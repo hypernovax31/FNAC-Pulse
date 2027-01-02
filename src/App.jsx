@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Target, Zap, Trophy, ChartNoAxesCombined, Settings2, MapPin, ChevronDown, ChevronRight, ChevronLeft, ArrowRight, BellRing,
+  Target, Zap, Trophy, ChartNoAxesCombined, Settings2, ChevronDown, ChevronRight, ChevronLeft, ArrowRight, BellRing,
   Activity, Bell, BellOff, Plus, Minus, UserRound, UsersRound, Sparkles, Crosshair, CalendarDays,
   Check, MoreHorizontal, Play, Smartphone, MonitorSmartphone, Shield, ShieldCheck, HardHat, IdCard, DollarSign, PackageCheck, BadgePlus,
-  Repeat2, RefreshCw, Tv, Wifi, Clock3, X, Download, WifiOff, Info, CircleCheck, ArrowUpRight, SunMoon, Sun, Moon, Monitor, Volume2, VolumeX
+  Repeat2, RefreshCw, Tv, Wifi, X, Download, WifiOff, Info, CircleCheck, ArrowUpRight, SunMoon, Sun, Moon, Monitor, Volume2, VolumeX
 } from 'lucide-react';
 import Admin, { Modal } from './Admin';
 
@@ -491,7 +491,7 @@ function AppContent() {
   // Parcours de lancement pas à pas : profil, puis installation, puis notifications.
   const [startupStep,setStartupStep]=useState(resumeInstallation?'notifications':'profile');
   const [startupStepNote,setStartupStepNote]=useState('');
-  const [locationStatus,setLocationStatus]=useState('checking');
+  const [,setLocationStatus]=useState('checking');
   const [startupLocation,setStartupLocation]=useState(null);
   const [startupNotificationPending,setStartupNotificationPending]=useState(startupPushPending);
   const [startupNotificationError,setStartupNotificationError]=useState('');
@@ -1234,7 +1234,7 @@ function AppContent() {
     </div>
     <MobileNav onNavigate={navigate} active={activeNav}/>
     {sessionDialog}
-    {badgesOpen&&session&&<BadgeCollection key={owner} awards={badges.awards} total={badges.total} startedAt={badges.startedAt} presenceInfo={badges.presenceInfo} geoEnabled={badges.geoEnabled} geoMessage={badges.geoMessage} onEnablePresence={badges.enablePresence} onDisablePresence={badges.disablePresence} onCheckPresence={badges.checkPresence} loading={badges.loading} error={badges.error} onRetry={badges.refresh} onClose={()=>setBadgesOpen(false)}/>}
+    {badgesOpen&&session&&<BadgeCollection key={owner} awards={badges.awards} total={badges.total} loading={badges.loading} error={badges.error} onRetry={badges.refresh} onClose={()=>setBadgesOpen(false)}/>}
     {badges.award&&!achievement.event&&<BadgeDialog key={`${owner}:${badges.award.id}`} award={badges.award} onClose={badges.close} onPresented={badges.presented} celebrate/>}
     {todayDetail&&session&&stats&&<TodayDetails scope={todayDetail} stats={stats} services={data.services} date={data.today} department={department} offline={connection==='offline'} onClose={()=>setTodayDetail(null)}/>}
     {achievement.event&&<GoalAchievementDialog key={achievement.event.id} event={achievement.event} onClose={achievement.close}/>}
