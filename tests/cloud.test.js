@@ -2869,3 +2869,17 @@ test('Présence GPS privée : identité serveur, planning admin, absence de coor
  const saved=(await db.get('pulseBadges/geo-owner')).data;assert.deepEqual(Object.keys(saved.geoPresenceDays),[good.presenceInfo.date]);assert(!JSON.stringify(saved).includes('44.84'));assert(!JSON.stringify(saved).includes('accuracy'));assert.equal(saved.geoPresenceDays['1900-01-01'],undefined);
  const again=await call({});assert.equal(again.presenceInfo.status,'validated');assert.deepEqual((await db.get('pulseBadges/geo-owner')).data.geoPresenceDays,saved.geoPresenceDays);
 });
+
+test('Éditions de ventes privées : migration, édition quotidienne même avec ancien badge et contrôles simultanés',async()=>{
+ const db=new MemoryDb(),store=LEGACY_STORE_ID,claims={sub:'recurring-owner',role:'seller',storeId:store,sellerId:1,sellerKey:'s1',accessVersion:'rec-v1'},worker=createWorker({createDb:()=>db,verifyIdToken:async(_env,t)=>t==='rec'?claims:null}),env={FIREBASE_PROJECT_ID:'demo-fnac'},ctx={waitUntil(){}};
+ await worker.fetch(new Request('https://worker.test/api/bootstrap'),env,ctx);
+ const now=Date.now(),start=now-3*86400000,day=new Date(now).toLocaleDateString('en-CA',{timeZone:'Europe/Paris'}),old={id:'speed',obtainedAt:new Date(start).toISOString(),sellerName:'Morgan',storeId:store,storeName:'Fnac'};
+ const writes=[db.write('pulseAccess/recurring-owner',{active:true,storeId:store,sellerId:1,version:'rec-v1'}),db.write('pulseBadges/recurring-owner',{awards:{speed:old},through:day,startedAt:start,enrolledAt:start})];
+ for(const key of ['launch','collection-v2','reward-policy-v3','acquisition-v5','recurring-sales-v6'])writes.push(db.write('pulseBadgeConfig/'+key,{startedAt:start}));
+ for(const [id,minutes] of [['one',5],['two',3]])writes.push(db.write(`pulseStores/${store}/sales/rec-${id}`,{id:'rec-'+id,storeId:store,sellerId:1,serviceId:1,departmentId:'tech',businessDate:day,source:'sale',createdAt:new Date(now-minutes*60000).toISOString()}));
+ await db.commit(writes);
+ const call=async(catalogVersion=4)=>{const res=await worker.fetch(new Request('https://worker.test/api/badges/check',{method:'POST',headers:{authorization:'Bearer rec','content-type':'application/json'},body:JSON.stringify({catalogVersion})}),env,ctx);assert.equal(res.status,200);return res.json();};
+ const [a,b]=await Promise.all([call(),call()]);for(const result of [a,b]){assert.equal(result.awards.filter(x=>x.id==='speed:'+day).length,1);assert.deepEqual(result.awards.find(x=>x.id==='speed'),old);const edition=result.awards.find(x=>x.id==='speed:'+day);assert.equal(edition.badgeId,'speed');assert.equal(edition.editionKind,'day');assert.equal(edition.triggeredSaleId,'rec-two');}
+ const again=await call();assert.equal(again.awards.filter(x=>x.id==='speed:'+day).length,1);
+ const legacy=await call(1);assert(!legacy.awards.some(x=>x.id==='speed:'+day));assert(legacy.awards.some(x=>x.id==='speed'));
+});

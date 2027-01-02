@@ -2208,6 +2208,8 @@ export function createWorker(deps={}) {
     if(!geoLaunch){try{await db.commit([db.write(geoPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}geoLaunch=await db.get(geoPath);}
     const rulesPath='pulseBadgeConfig/acquisition-v5';let rules=await db.get(rulesPath);
     if(!rules){try{await db.commit([db.write(rulesPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}rules=await db.get(rulesPath);}
+    const recurringPath='pulseBadgeConfig/recurring-sales-v6';let recurring=await db.get(recurringPath);
+    if(!recurring){try{await db.commit([db.write(recurringPath,{startedAt:Date.now()},{exists:false})]);}catch(e){if(!conflict(e))throw e;}recurring=await db.get(recurringPath);}
     const body=await readBody(req),expandedAt=edition.data.startedAt;
     const startedAt=launch.data.startedAt,day=today(),path=`pulseBadges/${s.claims.sub}`;
     for(let attempt=0;attempt<4;attempt++){
@@ -2220,7 +2222,7 @@ export function createWorker(deps={}) {
         const last=batch.at(-1);afterDate=last.data.businessDate;afterId=last.id;
       }
       if(!complete)fail(503,'Progression des badges temporairement indisponible. Vos ventes restent enregistrées.');
-      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,geoRequired:true,rulesVersion:2,rulesAt:rules.data.startedAt,rewardPolicyAt:policy.data.startedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
+      const state=updateBadgeProgress(prior?.data,{sales:rows.map(r=>r.data).filter(row=>saleInGeneration(row,salesGeneration(marker?.data))),date:day,goals:goalDoc?.data.goals||{},workdays:goalDoc?.data.workdays,departmentId,serviceIds:servicesForStore(s.catalog,storeId).map(x=>x.id),startedAt,expandedAt,geoRequired:true,rulesVersion:2,rulesAt:rules.data.startedAt,editionsAt:recurring.data.startedAt,rewardPolicyAt:policy.data.startedAt,presence:body.presence===true,workdaysHistory:goalDoc?.data.workdaysHistory||[],now:Date.now(),sellerName:person.name,storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId});
       const geo=updateGeoPresence(prior?.data||{},{store:s.catalog.stores.find(x=>x.id===storeId),workdays:goalDoc?.data.workdays,workdaysHistory:goalDoc?.data.workdaysHistory||[],position:body.location,now:Date.now(),startedAt:geoLaunch.data.startedAt,grant:(id,at,extra)=>{if(state.awards[id])return;state.awards[id]={id,obtainedAt:new Date(at).toISOString(),validatedAt:new Date().toISOString(),sellerName:String(person.name||'').trim().split(/\s+/)[0],storeName:s.catalog.stores.find(x=>x.id===storeId)?.name||'Votre magasin',storeId,sellerId,...extra};}});
       const presenceInfo=geo.presenceInfo;delete geo.presenceInfo;Object.assign(state,geo);
       Object.assign(state.awards,podiumCollection?.data.awards||{});

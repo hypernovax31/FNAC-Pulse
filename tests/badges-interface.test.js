@@ -105,3 +105,13 @@ test('Familles : badges proches réunis, modèles supprimés masqués sauf souve
   const souvenir=tree.root.find(n=>n.type==='section'&&n.props['aria-label']==='Médailles souvenirs');assert.equal(souvenir.findAll(n=>n.props['data-badge-id']==='balanced').length,1);assert.equal(tree.root.findAll(n=>n.props['data-badge-id']==='four-weeks').length,0);
  }finally{if(tree)await act(async()=>tree.unmount());}
 });
+
+test('Éditions récurrentes : dates visibles, chaque édition compte et cadence affichée même après acquisition',async()=>{
+ let tree;try{
+  const editions=['2026-10-26','2026-10-27'].map((day,i)=>({...award,id:'speed:'+day,badgeId:'speed',edition:`${26+i} octobre 2026`,periodStart:day,periodEnd:day,editionKind:'day'}));
+  await act(async()=>{tree=TestRenderer.create(React.createElement(BadgeCollection,{awards:editions,total:4,onClose(){},onRetry(){}}));});
+  assert.match(text(tree.toJSON()),/2 médailles gagnées/);
+  for(const date of ['26 octobre 2026','27 octobre 2026'])assert(text(tree.toJSON()).includes(date));
+  const tempo=tree.root.findAll(n=>n.type==='button'&&String(n.props['data-badge-id']||'').startsWith('speed:'));assert.equal(tempo.length,2);for(const tile of tempo)assert.match(text({children:tile.children}),/Nouvelle édition chaque jour/);
+ }finally{if(tree)await act(async()=>tree.unmount());}
+});

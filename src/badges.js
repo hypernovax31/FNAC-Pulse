@@ -1,3 +1,4 @@
+import {SALES_BADGE_FREQUENCIES,salesBadgeEdition} from './badge-editions.js';
 import {presenceArtwork} from './geo-presence.js';
 import {allocateBadgeRewards} from './badge-rewards.js';
 import {goalTargets,normalizeWorkdays} from './goals.js';
@@ -41,7 +42,7 @@ export const BADGES=[
  {id:'attendance-year',name:'La médaille de l’année',rule:'Ouvre l’application chaque jour prévu au planning annuel de votre magasin.',short:'PRÉSENCE · ANNÉE COMPLÈTE',icon:'gem',metal:'heirloom',repeat:'year'},
 ];
 export const CUMUL_BADGE_IDS=['fifty','hundred','quarter-thousand','half-thousand'];
-for(const badge of BADGES){badge.condition=badge.rule;if(['metronome','balanced','four-weeks'].includes(badge.id))badge.retired=true;}
+for(const badge of BADGES){if(SALES_BADGE_FREQUENCIES[badge.id])badge.repeat=SALES_BADGE_FREQUENCIES[badge.id];badge.condition=badge.rule;if(['metronome','balanced','four-weeks'].includes(badge.id))badge.retired=true;}
 export const LEGACY_BADGE_IDS=BADGES.slice(0,14).map(b=>b.id);
 const SHORTS={first:'PREMIÈRE VENTE',speed:'2 VENTES · 2 À 10 MIN',pillar:'5 JOURS TRAVAILLÉS',overclock:'PLUS DE 150 %',hat:'3 SERVICES · 1 JOUR',menu:'5 SERVICES · 1 JOUR',bullseye:'CIBLE EXACTE',double:'2 OBJECTIFS · 1 JOUR',triple:'3 OBJECTIFS · 1 JOUR',smoke:'200 % DE LA CIBLE',swiss:'TOUS LES SERVICES · 1 MOIS',steady:'5 JOURS · OBJECTIF ATTEINT',fifty:'50 VENTES CONFIRMÉES',hundred:'100 VENTES CONFIRMÉES'};
 for(const badge of BADGES)if(!badge.short)badge.short=SHORTS[badge.id];
@@ -90,7 +91,7 @@ export function badgeDay(sales,{date,goals,workdays,departmentId,rulesVersion=2,
  }
  return {date,count:rows.length,services:Object.keys(counts).map(Number),reached:reached.size,speed,exact,overclock,smoke,events,serviceFirstAt,reachedAt,lastAt:rows.length?Date.parse(rows.at(-1).createdAt):null,firstAt:rows.length?Date.parse(rows[0].createdAt):null};
 }
-export function updateBadgeProgress(previous,{sales,date,goals,workdays,departmentId,serviceIds,startedAt,now,sellerName,storeName,storeId,sellerId,expandedAt=Infinity,presence=false,workdaysHistory=[],rewardPolicyAt=Infinity,geoRequired=false,rulesVersion=2,rulesAt=0}){
+export function updateBadgeProgress(previous,{sales,date,goals,workdays,departmentId,serviceIds,startedAt,now,sellerName,storeName,storeId,sellerId,expandedAt=Infinity,presence=false,workdaysHistory=[],rewardPolicyAt=Infinity,geoRequired=false,rulesVersion=2,rulesAt=0,editionsAt=Infinity}){
  const state=previous||{},days={...(state.days||{})},awards={...(state.awards||{})};
  const valid=sales.filter(s=>Number(s.sellerId)===Number(sellerId)&&Number.isFinite(Date.parse(s.createdAt))&&Date.parse(s.createdAt)>=startedAt&&Date.parse(s.createdAt)<=now-6000);
  const dates=[...new Set([...valid.map(s=>s.businessDate),date,...Object.keys(days).filter(d=>d>= (state.through||date))])].filter(d=>d<=date&&/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
@@ -98,6 +99,8 @@ export function updateBadgeProgress(previous,{sales,date,goals,workdays,departme
  const candidates={};
  const makeAward=(id,at,extra={})=>({id,obtainedAt:new Date(at).toISOString(),validatedAt:new Date(now).toISOString(),sellerName:String(sellerName||'').split(/\s+/)[0],storeName,storeId,sellerId,...extra});
  const grant=(id,at,extra={})=>{
+  if(!Number.isFinite(at))return;
+  if(Number.isFinite(editionsAt)&&SALES_BADGE_FREQUENCIES[id]){if(at<editionsAt)return;const edition=salesBadgeEdition(id,at);id=edition.id;extra={...extra,...edition.extra};}
   if(['metronome','balanced','four-weeks'].includes(id.split(':')[0])||(['speed','overclock','steady','weekly-ritual','attendance-fortnight'].includes(id.split(':')[0])&&at<rulesAt)||awards[id]||!Number.isFinite(at))return;
   const passive=id.startsWith('weekly-piece:')||id.startsWith('attendance-');
   if(Number.isFinite(rewardPolicyAt)&&!passive){if(!candidates[id])candidates[id]={at,extra};return;}
@@ -119,7 +122,7 @@ export function updateBadgeProgress(previous,{sales,date,goals,workdays,departme
  const cutoff=new Date(date+'T12:00:00Z');cutoff.setUTCDate(cutoff.getUTCDate()-45);
  for(const d of Object.keys(days))if(d<cutoff.toISOString().slice(0,10))delete days[d];
  const expanded=Number.isFinite(expandedAt)?updateExpandedBadges(state,{sales:valid,date,goals,workdays,workdaysHistory,departmentId,expandedAt,now,presence,grant,total,geoRequired,rulesVersion,rulesAt}):{};
- const rewardState={...state,pendingRewards:Object.fromEntries(Object.entries(state.pendingRewards||{}).filter(([id,p])=>!['speed','overclock','steady','weekly-ritual'].includes(id.split(':')[0])||p.at>=rulesAt))};
+ const rewardState={...state,pendingRewards:Object.fromEntries(Object.entries(state.pendingRewards||{}).filter(([id,p])=>(!Number.isFinite(editionsAt)||!SALES_BADGE_FREQUENCIES[id])&&(!['speed','overclock','steady','weekly-ritual'].includes(id.split(':')[0])||p.at>=rulesAt)))};
  const allocation=Number.isFinite(rewardPolicyAt)?allocateBadgeRewards(rewardState,candidates,valid.filter(s=>!s.deletedAt&&s.source==='sale'&&saleDepartmentId(s)===departmentId),{now,policyAt:rewardPolicyAt,makeAward}):{};
  Object.assign(awards,allocation.awarded||{});delete allocation.awarded;
  return {...expanded,...allocation,days,total:Math.max(0,total),awards,through:date,startedAt};
